@@ -27,7 +27,7 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 
 ## 🕹️ Features
 
-- [ ] Player movement and shooting  
+- [x] Player movement and shooting  
 - [ ] Alien formations and waves  
 - [ ] Bullet and collision detection  
 - [ ] Score and life tracking  
@@ -41,13 +41,13 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 ## ✅ Development Checklist
 
 ### **Setup**
-- [x] Initialize `index.html`, `style.css`, `main.js`
+- [x] Initialize `index.html`, `style.css`, `index.js`
 - [x] Create fullscreen canvas
-- [x] Handle resize events (Wayland/Hyprland safe)
-- [ ] Set up basic game loop (`update()` + `draw()`)
+- [x] Handle resize events
+- [x] Set up basic game loop (`update()` + `draw()`)
 
 ### **Core Mechanics**
-- [ ] Implement player movement  
+- [x] Implement player movement  
 - [ ] Add shooting system  
 - [ ] Create enemy waves  
 - [ ] Detect collisions  
@@ -57,7 +57,7 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 - [ ] Add background stars and parallax layers  
 - [ ] Add explosion sprites and effects  
 - [ ] Create UI for score/lives  
-- [ ] Style start and game over screens  
+- [ ] Style start and game over screens and pause menu  
 
 ### **Polish**
 - [ ] Add sound and background music  
