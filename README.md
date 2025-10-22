@@ -1,6 +1,6 @@
 # 🎮 Make Your Game — *Space Invader Edition*
 
-Welcome to **Make Your Game**, a project where we build our own version of **Space Invader** — a modern, browser-based take on the classic arcade shooter.
+Welcome to **CosmoBlast**, a project where we build our own version of **Space Invader** — a modern, browser-based take on the classic arcade shooter.
 
 This project serves as both a **learning experience** and a **framework** for developing small HTML5/JS games that run directly in the browser.
 
@@ -21,7 +21,6 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 - **HTML5 Canvas** — rendering graphics  
 - **JavaScript (ES6 modules)** — logic and animation  
 - **CSS3** — layout and fullscreen design  
-- *(Optional)* Vite / Webpack — development bundler  
 
 ---
 
@@ -32,7 +31,7 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 - [ ] Bullet and collision detection  
 - [ ] Score and life tracking  
 - [ ] Game over and restart logic  
-- [ ] Responsive fullscreen scaling  
+- [x] Responsive fullscreen scaling  
 - [ ] Sound effects and background music  
 - [ ] Clean UI and simple animations  
 
@@ -48,12 +47,13 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 
 ### **Core Mechanics**
 - [x] Implement player movement  
-- [ ] Add shooting system  
+- [x] Add shooting system  
 - [ ] Create enemy waves  
 - [ ] Detect collisions  
 - [ ] Add win/lose conditions  
 
 ### **Visuals & Effects**
+- [x] Add dash cooldown effect for player  
 - [ ] Add background stars and parallax layers  
 - [ ] Add explosion sprites and effects  
 - [ ] Create UI for score/lives  
@@ -63,7 +63,6 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 - [ ] Add sound and background music  
 - [ ] Optimize canvas redraws  
 - [ ] Add mobile/touch controls  
-- [ ] Prepare for web release (GitHub Pages / itch.io)
 
 ---
 
