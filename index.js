@@ -2,16 +2,17 @@ import { enemyTypes, waves } from './scripts/models.js';
 
 let lastWidth = window.innerWidth;
 let lastHeight = window.innerHeight;
+let imageProjectile = "./assets/entities/projectiles/laser.svg"
 
 // ======= GAME STATE VARIABLES =======
 let gamePaused = true;
 let gameStarted = false;
 let currentWave = 0;
 let score = 0;
-let lives = 3;
+let lives = 4;
 let matchSeconds = 0;
 let timerInterval = null;
-let gameScale = 2;
+let gameScale = 1;
 
 // ======= GAME AREA =======
 const gameArea = document.getElementById('gameArea');
@@ -23,16 +24,16 @@ gameArea.style.zIndex = '-1'; // background layer
 
 // ======= TOP BAR =======
 const topBar = document.createElement('div');
-topBar.style.position = 'absolute';
+topBar.style.position = 'fixed';
 topBar.style.top = '0';
 topBar.style.left = '0';
 topBar.style.width = '100%';
+topBar.style.zIndex = '2';
 topBar.style.backgroundColor = '#222';
 topBar.style.display = 'flex';
 topBar.style.justifyContent = 'space-around';
 topBar.style.alignItems = 'center';
 topBar.style.boxSizing = 'border-box';
-topBar.style.zIndex = '2';
 gameArea.appendChild(topBar);
 
 const scoreEl = document.createElement('div');
@@ -48,7 +49,7 @@ livesContainer.style.gap = '5px';
 topBar.appendChild(livesContainer);
 
 const heartImages = [];
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < lives; i++) {
   const heart = document.createElement('img');
   heart.src = './assets/elements/heart.svg';
   heart.style.width = `${scaleValue(24)}px`;
@@ -160,7 +161,7 @@ class Player {
     this.shootCooldown = false;
     this.isDashing = false;
     this.dashCooldown = false;
-    this.dashPower = scaleValue(25);
+    this.dashPower = scaleValue(15);
     this.dashDuration = 150;
     this.dashCooldownTime = 1500;
 
@@ -233,19 +234,19 @@ class Player {
     const angle = (this.rotation - 90) * Math.PI / 180;
     this.velocity.x = Math.cos(angle) * this.dashPower;
     this.velocity.y = Math.sin(angle) * this.dashPower;
-    this.element.style.opacity = '0.4';
+    this.element.style.opacity = '0';
 
     setTimeout(() => { this.velocity.x = 0; this.velocity.y = 0; this.isDashing = false; }, this.dashDuration);
     setTimeout(() => { this.dashCooldown = false; this.element.style.opacity = '1'; }, this.dashCooldownTime);
   }
 
-  shoot() {
+  shoot(imageProjectile) {
     if (this.shootCooldown || gamePaused) return;
     this.shootCooldown = true;
     setTimeout(() => this.shootCooldown = false, 300);
 
     const bullet = document.createElement('img');
-    bullet.src = './assets/entities/pellet.png';
+    bullet.src = imageProjectile;
     bullet.style.position = 'absolute';
     bullet.style.width = `${scaleValue(16)}px`;
     bullet.style.height = `${scaleValue(16)}px`;
@@ -329,7 +330,7 @@ class Enemy {
       case 'zigzag':
         this.zigzagCounter++;
         this.velocity.x = this.type.speed;
-        this.velocity.y = Math.sin(this.zigzagCounter * 0.1) * this.type.speed;
+        this.velocity.y = Math.sin(this.zigzagCounter * 0.1)*5 * this.type.speed;
         break;
       case 'chase':
         const dx = (player.position.x - this.position.x);
@@ -363,7 +364,7 @@ class Enemy {
 
   shootAtPlayer() {
     const bullet = document.createElement('img');
-    bullet.src = './assets/entities/enemy_bullet.png';
+    bullet.src = './assets/entities/projectiles/pellet.png';
     bullet.style.position = 'absolute';
     bullet.style.width = `${scaleValue(12)}px`;
     bullet.style.height = `${scaleValue(12)}px`;
@@ -376,6 +377,9 @@ class Enemy {
 
     const dx = player.position.x + player.width / 2 - centerX;
     const dy = player.position.y + player.height / 2 - centerY;
+    const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
+    // bullet.style.transformOrigin = '50% 50%';
+    bullet.style.transform = `rotate(${angleDeg + 90}deg)`;
     const dist = Math.sqrt(dx * dx + dy * dy);
     const speed = scaleValue(5);
 
@@ -401,7 +405,7 @@ class Enemy {
 }
 
 // ======= GAME LOOP =======
-const player = new Player('./assets/entities/player_power.png', './assets/entities/player_nopower.png');
+const player = new Player('./assets/entities/player_models/super_nova/power.svg', './assets/entities/player_models/super_nova/nopower.svg', './assets/entities/projectiles/laser.svg');
 // hide player until level starts!
 player.element.style.display = 'none';
 player.noPowerEl.style.display = 'none';
@@ -443,7 +447,7 @@ function animate() {
     }
   });
 
-  if (keys.space) player.shoot();
+  if (keys.space) player.shoot(imageProjectile);
   frameCount++;
 }
 

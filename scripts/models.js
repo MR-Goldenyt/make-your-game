@@ -1,7 +1,7 @@
 export const enemyTypes = [
     {
         name: 'basic',
-        img: './assets/entities/basic.svg',
+        img: './assets/entities/enemy_models/basic.svg',
         width: 40,
         height: 40,
         speed: 2,
@@ -9,7 +9,7 @@ export const enemyTypes = [
     },
     {
         name: 'fast',
-        img: './assets/entities/fast.svg',
+        img: './assets/entities/enemy_models/fast.svg',
         width: 35,
         height: 35,
         speed: 4,
@@ -17,7 +17,7 @@ export const enemyTypes = [
     },
     {
         name: 'zigzag',
-        img: './assets/entities/zigzag.svg',
+        img: './assets/entities/enemy_models/zigzag.svg',
         width: 40,
         height: 40,
         speed: 2,
@@ -25,7 +25,7 @@ export const enemyTypes = [
     },
     {
         name: 'shooter',
-        img: './assets/entities/shooter.svg',
+        img: './assets/entities/enemy_models/shooter.svg',
         width: 45,
         height: 45,
         speed: 1.5,
@@ -35,7 +35,7 @@ export const enemyTypes = [
     },
     {
         name: 'chaser',
-        img: './assets/entities/chaser.svg',
+        img: './assets/entities/enemy_models/chaser.svg',
         width: 40,
         height: 40,
         speed: 3,
@@ -44,9 +44,9 @@ export const enemyTypes = [
 ];
 
 export const waves = [
-    { enemyCount: 5, types: ['basic'], speedMultiplier: 1 },
-    { enemyCount: 8, types: ['basic', 'fast'], speedMultiplier: 1.1 },
-    { enemyCount: 10, types: ['basic', 'fast', 'zigzag'], speedMultiplier: 1.2 },
-    { enemyCount: 12, types: ['basic', 'fast', 'zigzag', 'shooter'], speedMultiplier: 1.4 },
-    { enemyCount: 15, types: ['basic', 'fast', 'shooter', 'zigzag', 'chaser'], speedMultiplier: 1.5 }
+    { enemyCount: 20, types: ['basic', 'fast'], speedMultiplier: 1.1 },
+    { enemyCount: 12, types: ['basic', 'fast', 'zigzag'], speedMultiplier: 1.2 },
+    { enemyCount: 11, types: ['basic', 'fast', 'zigzag', 'shooter'], speedMultiplier: 1.4 },
+    { enemyCount: 10, types: ['basic', 'fast', 'shooter', 'zigzag', 'chaser'], speedMultiplier: 1.4 },
+    { enemyCount: 15, types: ['basic', 'fast', 'shooter', 'zigzag', 'chaser'], speedMultiplier: 1.4 }
 ];
