@@ -27,9 +27,9 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 ## 🕹️ Features
 
 - [x] Player movement and shooting  
-- [ ] Alien formations and waves  
-- [ ] Bullet and collision detection  
-- [ ] Score and life tracking  
+- [x/2] Alien formations and waves  
+- [x] Bullet and collision detection  
+- [x] Score and life tracking  
 - [ ] Game over and restart logic  
 - [x] Responsive fullscreen scaling  
 - [ ] Sound effects and background music  
@@ -48,15 +48,15 @@ Players control a ship at the bottom of the screen and fire upward at alien enem
 ### **Core Mechanics**
 - [x] Implement player movement  
 - [x] Add shooting system  
-- [ ] Create enemy waves  
-- [ ] Detect collisions  
-- [ ] Add win/lose conditions  
+- [x] Create enemy waves  
+- [x] Detect collisions  
+- [x] Add win/lose conditions  
 
 ### **Visuals & Effects**
 - [x] Add dash cooldown effect for player  
 - [ ] Add background stars and parallax layers  
-- [ ] Add explosion sprites and effects  
-- [ ] Create UI for score/lives  
+- [x] Add explosion sprites and effects  
+- [x] Create UI for score/lives  
 - [ ] Style start and game over screens and pause menu  
 
 ### **Polish**

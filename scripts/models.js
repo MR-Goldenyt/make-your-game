@@ -1,3 +1,18 @@
+export const playerModels = [
+    {
+        name: "Super Nova",
+        poweredImg: '/assets/entities/player_models/super_nova/power.svg',
+        noPowerImg: '/assets/entities/player_models/super_nova/nopower.svg',
+        projectile: '/assets/entities/projectiles/laser.svg'
+    },
+    {
+        name: "Blaze",
+        poweredImg: '/assets/entities/player_models/blaze/power.png',
+        noPowerImg: '/assets/entities/player_models/blaze/nopower.png',
+        projectile: '/assets/entities/projectiles/pellet.png'
+    }
+];
+
 export const enemyTypes = [
     {
         name: 'basic',
@@ -42,6 +57,8 @@ export const enemyTypes = [
         behavior: 'chase', // follows the player
     },
 ];
+
+export const explosionImg = '/assets/entities/effects/explosion.gif'
 
 export const waves = [
     { enemyCount: 20, types: ['basic', 'fast'], speedMultiplier: 1.1 },

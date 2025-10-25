@@ -548,4 +548,4 @@ window.addEventListener('resize', () => {
   });
 });
 
-animate();
+  animate();
