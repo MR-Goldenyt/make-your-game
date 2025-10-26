@@ -61,7 +61,7 @@ export const enemyTypes = [
 export const explosionImg = '/assets/entities/effects/explosion.gif'
 
 export const waves = [
-    { enemyCount: 20, types: ['basic', 'fast'], speedMultiplier: 1.1 },
+    { enemyCount: 20, types: ['shooter', 'fast'], speedMultiplier: 1.1 },
     { enemyCount: 12, types: ['basic', 'fast', 'zigzag'], speedMultiplier: 1.2 },
     { enemyCount: 11, types: ['basic', 'fast', 'zigzag', 'shooter'], speedMultiplier: 1.4 },
     { enemyCount: 10, types: ['basic', 'fast', 'shooter', 'zigzag', 'chaser'], speedMultiplier: 1.4 },

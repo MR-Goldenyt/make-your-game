@@ -12,16 +12,57 @@ function debounce(fn, wait = 150) {
   };
 }
 
-const enemyDeathSound = new Audio('/assets/entities/effects/explosion_sound.mp3');
-// Preload the audio
-enemyDeathSound.load();
+const SOUND_PATHS = {
+  enemyDeath: '/assets/entities/effects/explosion_sound.mp3',
+  playerShoot: '/assets/entities/effects/laser_sound.mp3',
+  playerDash: '/assets/entities/effects/dash_sound2.mp3',
+  playerHit: '/assets/entities/effects/hit_sound.mp3',
+  gameOver: '/assets/entities/effects/GameOver_sound.mp3',
+  victory: '/assets/entities/effects/victory_sound.mp3',
+  enemyShoot: '/assets/entities/effects/enemyLaser_sound.mp3',
+  numberTick1: '/assets/entities/effects/race1_sound.mp3',
+  numberTick2: '/assets/entities/effects/race2_sound.mp3',
 
-// Function to play the sound
-function playEnemyDeathSound() {
-  // Clone the audio element so that multiple sounds can play simultaneously
-  const soundClone = enemyDeathSound.cloneNode();
-  soundClone.volume = 0.5; // Optional: Adjust volume
-  soundClone.play().catch(e => console.error("Error playing audio:", e));
+  // Add all other sounds here...
+};
+
+// This object will store the pre-loaded Audio objects
+const loadedSounds = {};
+
+// Function to load all sounds when the game starts
+function loadAllSounds() {
+  for (const name in SOUND_PATHS) {
+    if (SOUND_PATHS.hasOwnProperty(name)) {
+      const audio = new Audio(SOUND_PATHS[name]);
+      audio.load(); // Request the browser to load the file
+      loadedSounds[name] = audio;
+    }
+  }
+}
+
+// Call this once when your game starts, before the 'animate' loop
+loadAllSounds();
+
+function playSound(name, volume = 0.5) {
+  const audio = loadedSounds[name];
+
+  if (!audio) {
+    console.warn(`Sound '${name}' not found or not loaded.`);
+    return;
+  }
+
+  // 1. Clone: Create a new instance so that rapid fire/multiple events don't
+  //    interrupt a currently playing sound.
+  const soundClone = audio.cloneNode();
+
+  // 2. Adjust Volume (or use the default 0.5)
+  soundClone.volume = volume;
+
+  // 3. Play: Use .catch() to handle potential Autoplay Policy errors
+  soundClone.play().catch(e => {
+    // This usually happens before a user interacts with the page
+    // console.error(`Error playing sound '${name}':`, e);
+  });
 }
 
 // ======= INIT INPUT =======
@@ -212,7 +253,12 @@ function gameOver(win = false) {
   endScreen.style.height = 'auto';
   endScreen.style.zIndex = '20';
   gameArea.appendChild(endScreen);
-
+  
+  if (!win) {
+    playSound('gameOver', 0.6)
+  } else if (win){
+    playSound('victory', 0.6)
+  }
   function restartListener(e) {
     if (e.key === ' ') location.reload();
   }
@@ -287,6 +333,7 @@ class Player {
     this.vx = Math.cos(angle) * this.dashPower;
     this.vy = Math.sin(angle) * this.dashPower;
     this.el.style.opacity = '0';
+    playSound('playerDash', 0.2);
 
     setTimeout(() => { this.vx = 0; this.vy = 0; this.isDashing = false; }, this.dashDuration);
     setTimeout(() => { this.dashCooldown = false; this.el.style.opacity = '1'; }, this.dashCooldownTime);
@@ -295,13 +342,14 @@ class Player {
   shoot() {
     if (this.shootCooldown || !this.alive) return;
     this.shootCooldown = true;
-    setTimeout(() => this.shootCooldown = false, 300);
+    setTimeout(() => this.shootCooldown = false, 100);
 
     const centerX = this.x + this.w / 2;
     const centerY = this.y + this.h / 2;
     const angleRad = (this.rot - 90) * Math.PI / 180;
 
     createPlayerBullet(centerX, centerY, angleRad, this.rot);
+    playSound('playerShoot', 0.2);
   }
 
   update() {
@@ -465,6 +513,7 @@ function createEnemyBullet(originX, originY, angleRad) {
 
   el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
   enemyBullets.push(b);
+  playSound('enemyShoot', 0.3);
   return b;
 }
 
@@ -493,14 +542,14 @@ function spawnWave(waveIndex) {
   }
 }
 
-function scheduleNextWave(delayMs = 15000) {
+function scheduleNextWave(delayMs = 5000) {
   clearWaveTimer();
   waveRemainingMs = delayMs;
   waveScheduledAt = performance.now() + delayMs;
   waveTimeoutId = setTimeout(() => {
     if (currentWave >= waves.length) { gameOver(true); return; }
     spawnWave(currentWave++);
-    scheduleNextWave(15000);
+    scheduleNextWave(5000);
   }, delayMs);
 }
 
@@ -599,7 +648,6 @@ function animate() {
       flashTimeout = null;
     }, 200);
   };
-
   // Player ↔ Enemies
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
@@ -607,6 +655,7 @@ function animate() {
       e.removeSelf();
       lives--;
       updateHearts();
+      playSound('playerHit', 0.5);
       if (lives <= 0) {
         createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
         killPlayer();
@@ -630,7 +679,7 @@ function animate() {
         playerBullets.splice(j, 1);
         score += 10;
         scoreEl.textContent = `Score: ${score}`;
-        playEnemyDeathSound();
+        playSound('enemyDeath', 0.5);
         break;
       }
     }
@@ -644,6 +693,7 @@ function animate() {
       enemyBullets.splice(i, 1);
       lives--;
       updateHearts();
+      playSound('playerHit', 0.5);
       if (lives <= 0) {
         createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
         killPlayer();
@@ -678,6 +728,7 @@ function startCountdown() {
 
   function nextStep() {
     if (step < 3) {
+      playSound('numberTick1', 0.6)
       countdownEl.textContent = (3 - step).toString();
       countdownEl.style.color = colors[step++];
       setTimeout(nextStep, 1000);
@@ -686,6 +737,7 @@ function startCountdown() {
       countdownEl.style.color = colors[3];
       countdownEl.style.transition = 'opacity 0.8s';
       countdownEl.style.opacity = '0';
+      playSound('numberTick2', 0.3)
       setTimeout(() => {
         countdownEl.style.display = 'none';
         player.x = window.innerWidth / 2 - player.w / 2;
@@ -695,7 +747,7 @@ function startCountdown() {
         player.alive = true;
         gamePaused = false;
         resumeMatchTimer();
-        scheduleNextWave(15000);
+        scheduleNextWave(5000);
       }, 800);
     }
   }
@@ -705,7 +757,7 @@ function startCountdown() {
 // ======= START GAME ON FIRST INPUT =======
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (!gameStarted && ['w','a','s','d',' ','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) {
+  if (!gameStarted && ['w', 'a', 's', 'd', ' ', 'shift', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) {
     startCountdown();
     gameStarted = true;
   }
