@@ -12,6 +12,18 @@ function debounce(fn, wait = 150) {
   };
 }
 
+const enemyDeathSound = new Audio('/assets/entities/effects/explosion_sound.mp3');
+// Preload the audio
+enemyDeathSound.load();
+
+// Function to play the sound
+function playEnemyDeathSound() {
+  // Clone the audio element so that multiple sounds can play simultaneously
+  const soundClone = enemyDeathSound.cloneNode();
+  soundClone.volume = 0.5; // Optional: Adjust volume
+  soundClone.play().catch(e => console.error("Error playing audio:", e));
+}
+
 // ======= INIT INPUT =======
 setupInput(); // Arrow↔WASD, prevent scroll on arrows/space
 
@@ -618,6 +630,7 @@ function animate() {
         playerBullets.splice(j, 1);
         score += 10;
         scoreEl.textContent = `Score: ${score}`;
+        playEnemyDeathSound();
         break;
       }
     }
