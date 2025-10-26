@@ -1,8 +1,6 @@
 // scripts/mainMenu.js
-// Retro (CRT) main menu. We never trap or preventDefault() Escape,
-// so your existing ESC-to-pause continues to work.
-
 export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect = null) {
+  const MENU_KEY = 'mainMenuLastFocus';
   const prev = document.getElementById('mainMenu');
   if (prev) prev.remove();
 
@@ -16,7 +14,6 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     <div class="scan"></div>
     <div class="menu-inner">
       <h1 class="menu-title">COSMOBLAST</h1>
-
       <div class="menu-buttons">
         <button class="btn8 primary" id="btnStart" type="button">
           Start Game
@@ -25,7 +22,6 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
         <button class="btn8" id="btnPlayer" type="button">Player Select</button>
         <button class="btn8" id="btnOptions" type="button">Options</button>
       </div>
-
       <div class="menu-panel" id="menuPanel">
         <h2>How to Play</h2>
         <p>Move with <strong>WASD</strong> or <strong>Arrows</strong>. Shoot with <strong>Space</strong>, dash with <strong>Shift</strong>.</p>
@@ -43,22 +39,36 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
 
   // Buttons
   const btnStart = root.querySelector('#btnStart');
-  const btnOptions = root.querySelector('#btnOptions');
   const btnPlayer = root.querySelector('#btnPlayer');
+  const btnOptions = root.querySelector('#btnOptions');
   const panel = root.querySelector('#menuPanel');
+  const focusables = [btnStart, btnPlayer, btnOptions];
+
+  // Hint span
+  const hintSpan = btnStart.querySelector('.hint');
 
   const setPanel = (title, text) => {
     panel.innerHTML = `<h2>${title}</h2><p>${text}</p>`;
   };
 
-  // Hover/Focus context text (retro UX)
-  btnStart.addEventListener('mouseenter', () => setPanel('Start Game', 'Begin your run. Countdown, then blast off.'));
-  btnPlayer.addEventListener('mouseenter', () => setPanel('Player Select', 'Pick your ship/model before launching.'));
-  btnOptions.addEventListener('mouseenter', () => setPanel('Options', 'Audio, difficulty, and accessibility settings.'));
+  // Hover/Focus context text
+  focusables.forEach(btn => {
+    btn.addEventListener('mouseenter', () => {
+      setPanel(btn.textContent.trim(), btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
+        : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
+          : 'Audio, difficulty, and accessibility settings.');
+      moveHint(btn);
+      hoveredButton = btn;
+    });
+    btn.addEventListener('mouseleave', () => hoveredButton = null);
 
-  btnStart.addEventListener('focus', () => setPanel('Start Game', 'Begin your run. Countdown, then blast off.'));
-  btnPlayer.addEventListener('focus', () => setPanel('Player Select', 'Pick your ship/model before launching.'));
-  btnOptions.addEventListener('focus', () => setPanel('Options', 'Audio, difficulty, and accessibility settings.'));
+    btn.addEventListener('focus', () => {
+      setPanel(btn.textContent.trim(), btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
+        : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
+          : 'Audio, difficulty, and accessibility settings.');
+      moveHint(btn);
+    });
+  });
 
   // Actions
   function closeMenu() {
@@ -67,38 +77,43 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
   }
 
   btnStart.addEventListener('click', () => {
+    localStorage.setItem(MENU_KEY, 0);
     closeMenu();
     if (typeof onStart === 'function') onStart();
   });
 
-  btnOptions.addEventListener('click', () => {
-    if (typeof onOpenOptions === 'function') {
-      onOpenOptions();
-    } else {
-      console.log('[menu] Options menu hook not provided.');
-    }
-  });
-
   btnPlayer.addEventListener('click', () => {
-    if (typeof onOpenPlayerSelect === 'function') {
-      onOpenPlayerSelect();
-    } else {
-      console.log('[menu] Player Select hook not provided.');
-    }
+    localStorage.setItem(MENU_KEY, 1);
+    if (typeof onOpenPlayerSelect === 'function') onOpenPlayerSelect();
   });
 
-  // Keyboard: Enter -> Start; Up/Down/Tab to cycle. We DO NOT trap Escape.
-  const focusables = [btnStart, btnPlayer, btnOptions];
-  let i = 0;
+  btnOptions.addEventListener('click', () => {
+    localStorage.setItem(MENU_KEY, 2);
+    if (typeof onOpenOptions === 'function') onOpenOptions();
+  });
+
+  // Keyboard navigation
+  let i = parseInt(localStorage.getItem(MENU_KEY)) || 0;
+  let hoveredButton = null;
+
   function focusBtn(idx) {
     i = (idx + focusables.length) % focusables.length;
     focusables[i].focus();
+    moveHint(focusables[i]);
   }
+
+  function moveHint(btn) {
+    if (!btn) return;
+    if (hintSpan.parentElement) hintSpan.parentElement.removeChild(hintSpan);
+    btn.appendChild(hintSpan);
+  }
+
   root.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     if (k === 'enter') {
       e.preventDefault();
-      btnStart.click();
+      if (hoveredButton) hoveredButton.click();
+      else focusables[i].click();
     } else if (k === 'arrowdown' || k === 'tab') {
       e.preventDefault();
       focusBtn(i + 1);
@@ -106,12 +121,10 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
       e.preventDefault();
       focusBtn(i - 1);
     }
-    // NOTE: we intentionally DO NOT preventDefault() on Escape
-    // so your game-level ESC handler continues to work.
   });
 
-  // Initial focus for keyboard users
-  setTimeout(() => focusBtn(0), 0);
+  // Initial focus and hint
+  setTimeout(() => focusBtn(i), 0);
 
   return root;
 }

@@ -1,7 +1,3 @@
-// scripts/main.js
-// Boots the retro main menu and loads the game. Includes a robust ESC pause toggle.
-// Works with game.js that listens to the 'game:pause' event and checks window.cosmo.isPaused().
-
 import { createMainMenu } from './mainMenu.js';
 
 // ------------------------------
@@ -77,13 +73,15 @@ async function openOptions() {
 }
 async function openPlayerSelect() {
   try {
-    // const mod = await import('./playerSelectMenu.js');
-    // mod.createPlayerSelectMenu(
-    //   (selected) => { console.log('[main] Selected:', selected); startGame(); },
-    //   () => showMenu()
-    // );
+    const mod = await import('./playerSelect.js');
+    hideMenu()
+    mod.createPlayerSelectMenu(
+      (selected) => { console.log('[main] Selected:', selected); },
+      () => { location.reload() }
+    );
     console.log('[main] Player Select menu hook not implemented.');
   } catch (err) {
+    showMenu()
     console.error('[main] Failed to open Player Select menu:', err);
   }
 }
@@ -127,13 +125,13 @@ try {
 // Keyboard: Enter starts if menu visible; ESC toggles pause if game loaded
 // ------------------------------
 window.addEventListener('keydown', (e) => {
-  // ENTER to start from menu (optional convenience)
-  if (e.key === 'Enter' && menuVisible()) {
-    // Do not block ESC anywhere
-    e.preventDefault();
-    startGame();
-    return;
-  }
+  // // ENTER to start from menu (optional convenience)
+  // if (e.key === 'Enter' && menuVisible()) {
+  //   // Do not block ESC anywhere
+  //   e.preventDefault();
+  //   startGame();
+  //   return;
+  // }
 
   // ESC to toggle pause only when game is running and menu is hidden
   if (e.key === 'Escape') {
