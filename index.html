@@ -1,13 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>CosmoBlast</title>
-    <link href="/style.css" rel="stylesheet">
+    <link href="./style.css" rel="stylesheet" />
   </head>
   <body>
+    <!-- Static background behind the retro menu -->
+    <div id="menuBg" aria-hidden="true"></div>
+
+    <!-- The retro main menu is injected by scripts/mainMenu.js -->
     <div id="gameArea"></div>
+
+    <!-- Pause overlay (ESC behavior handled by your game; we don't bind ESC here) -->
+    <div id="pauseOverlay" aria-hidden="true">
+      <div class="pause-card">
+        <h2>Paused</h2>
+        <div class="buttons">
+          <button id="resumeBtn" type="button">Continue</button>
+          <button id="restartBtn" type="button">Restart</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="./scripts/main.js"></script>
   </body>
 </html>
