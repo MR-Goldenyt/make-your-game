@@ -255,7 +255,7 @@ function gameOver(win = false) {
   gameArea.appendChild(endScreen);
   
   if (!win) {
-    playSound('gameOver', 0.6)
+    playSound('gameOver', 0.3)
   } else if (win){
     playSound('victory', 0.6)
   }
@@ -513,7 +513,7 @@ function createEnemyBullet(originX, originY, angleRad) {
 
   el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
   enemyBullets.push(b);
-  playSound('enemyShoot', 0.3);
+  playSound('enemyShoot', 0.1);
   return b;
 }
 
