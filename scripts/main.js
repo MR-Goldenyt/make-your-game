@@ -6,6 +6,21 @@ import { createMainMenu } from './mainMenu.js';
 (function initCosmoPause() {
   const po = () => document.getElementById('pauseOverlay');
   let paused = false;
+  let gameCtl = null;
+  let gameLoaded = false;
+
+function destroyGameIfAny() {
+  try { gameCtl?.teardown?.(); } catch {}
+  gameCtl = null;
+  gameLoaded = false;
+  document.getElementById('gameArea')?.replaceChildren();
+}
+
+async function hardRestart() {
+  destroyGameIfAny();
+  await startGame();
+}
+
 
   function renderOverlay() {
     const el = po();
@@ -31,13 +46,40 @@ import { createMainMenu } from './mainMenu.js';
   window.cosmo = Object.assign(window.cosmo || {}, api);
 
   // wire overlay buttons if present
-  window.addEventListener('DOMContentLoaded', () => {
-    const resumeBtn = document.getElementById('resumeBtn');
-    const restartBtn = document.getElementById('restartBtn');
-    resumeBtn?.addEventListener('click', () => api.setPaused(false));
-    restartBtn?.addEventListener('click', () => location.reload());
+window.addEventListener('DOMContentLoaded', () => {
+  const resumeBtn  = document.getElementById('resumeBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const menuBtn    = document.getElementById('menuBtn');
+
+  // ✅ Continue: just unpause
+  resumeBtn?.addEventListener('click', () => api.setPaused(false));
+
+  // ✅ Restart: cleanly restart a fresh game instance
+  restartBtn?.addEventListener('click', async () => {
+    try {
+      api.setPaused(false);
+      await hardRestart();
+    } catch (err) {
+      console.error('[restart] failed; reloading:', err);
+      location.reload();
+    }
   });
-})();
+
+  // ✅ Main Menu: stop the game and show menu
+  menuBtn?.addEventListener('click', async () => {
+    try {
+      api.setPaused(true);
+      window.dispatchEvent(new CustomEvent('game:terminate'));
+      destroyGameIfAny();
+      document.getElementById('pauseOverlay')?.removeAttribute('data-show');
+      showMenu();
+    } catch (err) {
+      console.error('[menu] failed; reloading:', err);
+      location.reload();
+    }
+  });
+});
+
 
 // ------------------------------
 // Menu helpers
@@ -89,21 +131,24 @@ async function openPlayerSelect() {
 // ------------------------------
 // Game loading
 // ------------------------------
-let gameLoaded = false;
 
 async function startGame() {
+  hideMenu();
   try {
-    hideMenu();
-    const gameModule = await import('./game.js');
-    console.log('[main] Game loaded:', gameModule);
+    destroyGameIfAny(); // always clear before new start
+
+    const { createGame } = await import('./game.js');
+    const root = document.getElementById('gameArea');
+    gameCtl = createGame({ root }); // fresh new instance
+
     gameLoaded = true;
-    // make sure we start unpaused
     window.cosmo.setPaused(false);
   } catch (err) {
-    console.error('[main] Failed to load game.js:', err);
+    console.error('[main] Failed to start game.js:', err);
     showMenu();
   }
 }
+
 
 // ------------------------------
 // Build retro menu on load
@@ -148,4 +193,5 @@ window.addEventListener('keydown', (e) => {
 (function pathCheck() {
   const ok = document.querySelector('script[type="module"][src="./scripts/main.js"]');
   if (!ok) console.warn('[main] index.html should load ./scripts/main.js with a relative path.');
+  })();
 })();

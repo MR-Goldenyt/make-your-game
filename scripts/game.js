@@ -12,756 +12,809 @@ function debounce(fn, wait = 150) {
   };
 }
 
-const enemyDeathSound = new Audio('/assets/entities/effects/explosion_sound.mp3');
-// Preload the audio
-enemyDeathSound.load();
+// Build a fresh game instance each time.
+export function createGame({ root = document.getElementById('gameArea') } = {}) {
+  // ─────────────────────────────────────────────────────────
+  // Instance state / utilities
+  // ─────────────────────────────────────────────────────────
+  let rafId = null;
+  let timers = []; // { kind: 'to'|'iv', id }
+  const listeners = []; // { target, type, fn, opts }
 
-// Function to play the sound
-function playEnemyDeathSound() {
-  // Clone the audio element so that multiple sounds can play simultaneously
-  const soundClone = enemyDeathSound.cloneNode();
-  soundClone.volume = 0.5; // Optional: Adjust volume
-  soundClone.play().catch(e => console.error("Error playing audio:", e));
-}
-
-// ======= INIT INPUT =======
-setupInput(); // Arrow↔WASD, prevent scroll on arrows/space
-
-// ======= STATE =======
-let lastWidth = window.innerWidth;
-let lastHeight = window.innerHeight;
-let imageProjectile = "./assets/entities/projectiles/laser.svg";
-
-let gamePaused = true;     // internal pause until countdown finishes
-let gameStarted = false;
-let currentWave = 0;
-let score = 0;
-let lives = 6;
-let matchSeconds = 0;
-let timerInterval = null;
-let gameScale = 1.5;
-
-// used to prevent the "flash timeout" from restoring opacity after death
-let flashTimeout = null;
-
-// ======= GAME AREA =======
-const gameArea = document.getElementById('gameArea');
-gameArea.style.position = 'relative';
-gameArea.style.width = '100%';
-gameArea.style.height = '100%';
-gameArea.style.overflow = 'hidden';
-gameArea.style.zIndex = '0';
-
-// ======= TOP BAR =======
-const topBar = document.createElement('div');
-topBar.style.position = 'fixed';
-topBar.style.top = '0';
-topBar.style.left = '0';
-topBar.style.width = '100%';
-topBar.style.height = '50px';
-topBar.style.zIndex = '2';
-topBar.style.backgroundColor = '#222';
-topBar.style.display = 'flex';
-topBar.style.justifyContent = 'space-around';
-topBar.style.alignItems = 'center';
-topBar.style.boxSizing = 'border-box';
-topBar.style.fontFamily = "var(--font-main)";
-document.body.appendChild(topBar);
-
-const scoreEl = document.createElement('div');
-scoreEl.style.color = 'white';
-scoreEl.textContent = `Score: ${score}`;
-topBar.appendChild(scoreEl);
-
-
-// ======= HEART LIVES =======
-const livesContainer = document.createElement('div');
-livesContainer.style.display = 'flex';
-livesContainer.style.gap = '5px';
-topBar.appendChild(livesContainer);
-
-const heartImages = [];
-for (let i = 0; i < lives; i++) {
-  const heart = document.createElement('img');
-  heart.src = './assets/elements/heart.svg';
-  heart.style.width = `${scaleValue(24)}px`;
-  heart.style.height = `${scaleValue(24)}px`;
-  heart.style.zIndex = '2';
-  livesContainer.appendChild(heart);
-  heartImages.push(heart);
-}
-
-function updateHearts() {
-  for (let i = 0; i < heartImages.length; i++) {
-    heartImages[i].src = i < lives
-      ? './assets/elements/heart.svg'
-      : './assets/elements/heart-dmg.svg';
-  }
-}
-updateHearts();
-
-// ======= TIME & FPS =======
-const timeEl = document.createElement('div');
-timeEl.style.color = 'white';
-timeEl.style.fontFamily = "var(--font-main)"; // ✅ use your custom font
-timeEl.textContent = 'Time: 0:00';
-topBar.appendChild(timeEl);
-
-const fpsEl = document.createElement('div');
-fpsEl.style.color = 'white';
-fpsEl.style.fontFamily = "var(--font-main)"; // ✅ use your custom font
-fpsEl.textContent = 'FPS: 0';
-topBar.appendChild(fpsEl);
-
-const fps = createFpsMeter(500);
-
-
-// ======= SIZING HELPERS =======
-function resizeTopBar() {
-  const height = window.innerHeight * 0.06 * gameScale;
-  topBar.style.height = `${height}px`;
-  topBar.style.fontSize = `${height * 0.4}px`;
-  const heartSize = height * 0.8;
-  heartImages.forEach(heart => {
-    heart.style.width = `${heartSize}px`;
-    heart.style.height = `${heartSize}px`;
-  });
-}
-
-function resizeGameArea() {
-  const topBarHeight = topBar.offsetHeight;
-  gameArea.style.width = `${window.innerWidth}px`;
-  gameArea.style.height = `${window.innerHeight - topBarHeight}px`;
-  gameArea.style.marginTop = `${topBarHeight}px`;
-}
-
-// initial layout
-resizeTopBar();
-resizeGameArea();
-
-// ======= COUNTDOWN =======
-const countdownEl = document.createElement('div');
-countdownEl.style.position = 'absolute';
-countdownEl.style.top = '50%';
-countdownEl.style.left = '50%';
-countdownEl.style.transform = 'translate(-50%, -50%)';
-countdownEl.style.fontFamily = 'monospace';
-countdownEl.style.fontWeight = 'bold';
-countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
-countdownEl.style.zIndex = '2';
-countdownEl.style.textAlign = 'center';
-gameArea.appendChild(countdownEl);
-
-function resizeCountdown() {
-  countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
-}
-
-// ======= SCALE FUNCTION =======
-function scaleValue(val) {
-  return val * gameScale;
-}
-
-// ======= EXPLOSION (transform) =======
-function createExplosion(x, y, size = 64) {
-  const explosion = document.createElement('img');
-  explosion.src = explosionImg;
-  explosion.style.position = 'absolute';
-  explosion.style.width = `${size}px`;
-  explosion.style.height = `${size}px`;
-  explosion.style.pointerEvents = 'none';
-  explosion.style.zIndex = '2';
-  explosion.style.willChange = 'transform';
-  gameArea.appendChild(explosion);
-  setTransform(explosion, x - size / 2, y - size / 2);
-  setTimeout(() => explosion.remove(), 700);
-}
-
-// ======= GAME OVER / DEATH HELPERS =======
-function pauseMatchTimer() {
-  clearInterval(timerInterval);
-  timerInterval = null;
-}
-
-let waveTimeoutId = null;
-function clearWaveTimer() {
-  if (waveTimeoutId) {
-    clearTimeout(waveTimeoutId);
-    waveTimeoutId = null;
-  }
-}
-
-function killPlayer() {
-  if (flashTimeout) { clearTimeout(flashTimeout); flashTimeout = null; }
-  player.el.style.display = 'none';
-  player.noPowerEl.style.display = 'none';
-  player.alive = false;
-}
-
-function gameOver(win = false) {
-  gamePaused = true;
-  pauseMatchTimer();
-  clearWaveTimer();
-
-  const endScreen = document.createElement('img');
-  endScreen.src = win ? './assets/elements/stay-hard.jpg' : './assets/elements/gameover.png';
-  endScreen.style.position = 'absolute';
-  endScreen.style.top = '50%';
-  endScreen.style.left = '50%';
-  endScreen.style.transform = 'translate(-50%, -50%)';
-  endScreen.style.width = `${window.innerWidth * 0.5}px`;
-  endScreen.style.height = 'auto';
-  endScreen.style.zIndex = '20';
-  gameArea.appendChild(endScreen);
-
-  function restartListener(e) {
-    if (e.key === ' ') location.reload();
-  }
-  window.addEventListener('keydown', restartListener);
-}
-
-// ======= PLAYER =======
-class Player {
-  constructor(imagePowered, imageNoPower) {
-    this.w = scaleValue(50);
-    this.h = scaleValue(50);
-    this.x = window.innerWidth / 2 - this.w / 2;
-    this.y = window.innerHeight - scaleValue(120);
-    this.vx = 0;
-    this.vy = 0;
-    this.rot = 0;
-
-    this.shootCooldown = false;
-    this.isDashing = false;
-    this.dashCooldown = false;
-    this.dashPower = scaleValue(15);
-    this.dashDuration = 150;
-    this.dashCooldownTime = 1500;
-
-    this.noPowerEl = document.createElement('img');
-    this.noPowerEl.src = imageNoPower;
-    this.noPowerEl.className = 'player entity';
-    this.noPowerEl.style.width = `${this.w}px`;
-    this.noPowerEl.style.height = `${this.h}px`;
-    this.noPowerEl.style.zIndex = '2';
-    this.noPowerEl.style.position = 'absolute';
-    this.noPowerEl.style.willChange = 'transform';
-    gameArea.appendChild(this.noPowerEl);
-
-    this.el = document.createElement('img');
-    this.el.src = imagePowered;
-    this.el.className = 'player entity';
-    this.el.style.width = `${this.w}px`;
-    this.el.style.height = `${this.h}px`;
-    this.el.style.transition = 'opacity 0.3s ease';
-    this.el.style.zIndex = '3';
-    this.el.style.position = 'absolute';
-    this.el.style.willChange = 'transform';
-    gameArea.appendChild(this.el);
-
-    this.alive = true;
-  }
-
-  setDirection(k) {
-    if (this.isDashing || !this.alive) return;
-
-    let dx = 0, dy = 0;
-    if (k.w) dy -= 1;
-    if (k.s) dy += 1;
-    if (k.a) dx -= 1;
-    if (k.d) dx += 1;
-
-    const speed = scaleValue(5);
-    const diag = Math.SQRT1_2;
-    this.vx = dx && dy ? dx * speed * diag : dx * speed;
-    this.vy = dx && dy ? dy * speed * diag : dy * speed;
-
-    if (dx || dy) this.rot = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
-  }
-
-  dash() {
-    if (this.dashCooldown || this.isDashing || !this.alive) return;
-    this.isDashing = true;
-    this.dashCooldown = true;
-
-    const angle = (this.rot - 90) * Math.PI / 180;
-    this.vx = Math.cos(angle) * this.dashPower;
-    this.vy = Math.sin(angle) * this.dashPower;
-    this.el.style.opacity = '0';
-
-    setTimeout(() => { this.vx = 0; this.vy = 0; this.isDashing = false; }, this.dashDuration);
-    setTimeout(() => { this.dashCooldown = false; this.el.style.opacity = '1'; }, this.dashCooldownTime);
-  }
-
-  shoot() {
-    if (this.shootCooldown || !this.alive) return;
-    this.shootCooldown = true;
-    setTimeout(() => this.shootCooldown = false, 300);
-
-    const centerX = this.x + this.w / 2;
-    const centerY = this.y + this.h / 2;
-    const angleRad = (this.rot - 90) * Math.PI / 180;
-
-    createPlayerBullet(centerX, centerY, angleRad, this.rot);
-  }
-
-  update() {
-    if (!this.alive) return;
-    this.x += this.vx;
-    this.y += this.vy;
-    this.wrap();
-  }
-
-  render() {
-    if (!this.alive) return;
-    this.el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) rotate(${this.rot}deg)`;
-    this.noPowerEl.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) rotate(${this.rot}deg)`;
-  }
-
-  wrap() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    if (this.x > w) this.x = -this.w;
-    if (this.x + this.w < 0) this.x = w;
-    if (this.y > h) this.y = -this.h;
-    if (this.y + this.h < 0) this.y = h;
-  }
-}
-
-// -------- Factories: numeric models from the start --------
-function createEnemy(type) {
-  const w = scaleValue(type.width);
-  const h = scaleValue(type.height);
-
-  let x, y;
-  const side = Math.floor(Math.random() * 4);
-  switch (side) {
-    case 0: x = Math.random() * window.innerWidth; y = -h; break;
-    case 1: x = Math.random() * window.innerWidth; y = window.innerHeight + h; break;
-    case 2: x = -w; y = Math.random() * window.innerHeight; break;
-    case 3: x = window.innerWidth + w; y = Math.random() * window.innerHeight; break;
-  }
-
-  const el = document.createElement('img');
-  el.src = type.img;
-  el.alt = type.name;
-  el.className = 'enemy entity';
-  el.style.position = 'absolute';
-  el.style.width = `${w}px`;
-  el.style.height = `${h}px`;
-  el.style.zIndex = '1';
-  el.style.willChange = 'transform';
-  gameArea.appendChild(el);
-
-  const enemy = {
-    type,
-    el, x, y, w, h,
-    vx: 0, vy: 0, rot: 0,
-    zigzagCounter: 0,
-    lastShot: 0,
-    update(nowMs) {
-      switch (this.type.behavior) {
-        case 'straight':
-          if (!this.vx && !this.vy) {
-            const angle = Math.random() * 2 * Math.PI;
-            this.vx = Math.cos(angle) * this.type.speed;
-            this.vy = Math.sin(angle) * this.type.speed;
-          }
-          break;
-        case 'zigzag':
-          this.zigzagCounter++;
-          this.vx = this.type.speed;
-          this.vy = Math.sin(this.zigzagCounter * 0.1) * 5 * this.type.speed;
-          break;
-        case 'chase': {
-          const dx = (player.x - this.x);
-          const dy = (player.y - this.y);
-          const dist = Math.hypot(dx, dy) || 1;
-          this.vx = (dx / dist) * this.type.speed;
-          this.vy = (dy / dist) * this.type.speed;
-          break;
-        }
-      }
-      this.x += this.vx;
-      this.y += this.vy;
-
-      if (this.type.ability === 'shoot') {
-        if (nowMs - this.lastShot > this.type.shootCooldown) {
-          const centerX = this.x + this.w / 2;
-          const centerY = this.y + this.h / 2;
-          const dx = (player.x + player.w / 2) - centerX;
-          const dy = (player.y + player.h / 2) - centerY;
-          const angleRad = Math.atan2(dy, dx);
-          createEnemyBullet(centerX, centerY, angleRad);
-          this.lastShot = nowMs;
-        }
-      }
-    },
-    render() { el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`; },
-    isOutOfBounds() {
-      return (
-        this.x < -100 || this.x > window.innerWidth + 100 ||
-        this.y < -100 || this.y > window.innerHeight + 100
-      );
-    },
-    removeSelf() {
-      this.el.remove();
-      const idx = enemies.indexOf(this);
-      if (idx >= 0) enemies.splice(idx, 1);
-    }
+  const addListener = (target, type, fn, opts) => {
+    target.addEventListener(type, fn, opts);
+    listeners.push({ target, type, fn, opts });
   };
+  const setT = (fn, ms) => { const id = setTimeout(fn, ms); timers.push({ kind: 'to', id }); return id; };
+  const setI = (fn, ms) => { const id = setInterval(fn, ms); timers.push({ kind: 'iv', id }); return id; };
 
-  enemy.render?.();
-  return enemy;
-}
-
-function createPlayerBullet(originX, originY, angleRad, rotDeg) {
-  const bw = scaleValue(16), bh = scaleValue(16);
-  const speed = scaleValue(10);
-
-  const el = document.createElement('img');
-  el.src = imageProjectile;
-  el.className = 'bullet entity';
-  el.style.position = 'absolute';
-  el.style.width = `${bw}px`;
-  el.style.height = `${bh}px`;
-  el.style.zIndex = '1';
-  el.style.willChange = 'transform';
-  gameArea.appendChild(el);
-
-  const b = {
-    el, x: originX - bw / 2, y: originY - bh / 2, w: bw, h: bh,
-    vx: Math.cos(angleRad) * speed,
-    vy: Math.sin(angleRad) * speed,
-    rot: rotDeg
-  };
-
-  el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
-  playerBullets.push(b);
-  return b;
-}
-
-function createEnemyBullet(originX, originY, angleRad) {
-  const bw = scaleValue(12), bh = scaleValue(12);
-  const speed = scaleValue(5);
-
-  const el = document.createElement('img');
-  el.src = './assets/entities/projectiles/pellet.png';
-  el.className = 'bullet entity';
-  el.style.position = 'absolute';
-  el.style.width = `${bw}px`;
-  el.style.height = `${bh}px`;
-  el.style.zIndex = '0';
-  el.style.willChange = 'transform';
-  gameArea.appendChild(el);
-
-  const rotDeg = angleRad * (180 / Math.PI) + 90;
-
-  const b = {
-    el, x: originX - bw / 2, y: originY - bh / 2, w: bw, h: bh,
-    vx: Math.cos(angleRad) * speed,
-    vy: Math.sin(angleRad) * speed,
-    rot: rotDeg
-  };
-
-  el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
-  enemyBullets.push(b);
-  return b;
-}
-
-// ======= ENTITIES ARRAYS =======
-const player = new Player(
-  './assets/entities/player_models/super_nova/power.svg',
-  './assets/entities/player_models/super_nova/nopower.svg'
-);
-player.el.style.display = 'none';
-player.noPowerEl.style.display = 'none';
-
-const enemies = [];
-const playerBullets = [];
-const enemyBullets = [];
-
-// ======= WAVES (pause-aware scheduler) =======
-let waveRemainingMs = 0;
-let waveScheduledAt = 0;
-
-function spawnWave(waveIndex) {
-  const wave = waves[waveIndex];
-  for (let i = 0; i < wave.enemyCount; i++) {
-    const typeName = wave.types[Math.floor(Math.random() * wave.types.length)];
-    const type = enemyTypes.find(t => t.name === typeName);
-    enemies.push(createEnemy({ ...type, speed: type.speed * wave.speedMultiplier }));
+  // ─────────────────────────────────────────────────────────
+  // Audio (instance-local)
+  // ─────────────────────────────────────────────────────────
+  const enemyDeathSound = new Audio('/assets/entities/effects/explosion_sound.mp3');
+  enemyDeathSound.load();
+  function playEnemyDeathSound() {
+    const soundClone = enemyDeathSound.cloneNode();
+    soundClone.volume = 0.5;
+    soundClone.play().catch(e => console.error("Error playing audio:", e));
   }
-}
 
-function scheduleNextWave(delayMs = 15000) {
-  clearWaveTimer();
-  waveRemainingMs = delayMs;
-  waveScheduledAt = performance.now() + delayMs;
-  waveTimeoutId = setTimeout(() => {
-    if (currentWave >= waves.length) { gameOver(true); return; }
-    spawnWave(currentWave++);
-    scheduleNextWave(15000);
-  }, delayMs);
-}
+  // ─────────────────────────────────────────────────────────
+  // Input bootstrap per instance
+  // ─────────────────────────────────────────────────────────
+  setupInput(); // Arrow↔WASD, prevent scroll on arrows/space
 
-function pauseWaveTimer() {
-  if (!waveTimeoutId) return;
-  const now = performance.now();
-  waveRemainingMs = Math.max(0, waveScheduledAt - now);
-  clearWaveTimer();
-}
+  // ─────────────────────────────────────────────────────────
+  // STATE (instance-scoped)
+  // ─────────────────────────────────────────────────────────
+  let lastWidth = window.innerWidth;
+  let lastHeight = window.innerHeight;
+  let imageProjectile = "./assets/entities/projectiles/laser.svg";
 
-function resumeWaveTimer() {
-  if (currentWave >= waves.length) return;
-  const ms = Math.max(1, waveRemainingMs || 1);
-  scheduleNextWave(ms);
-}
+  let gamePaused = true;     // internal pause until countdown finishes
+  let gameStarted = false;
+  let currentWave = 0;
+  let score = 0;
+  let lives = 6;
+  let matchSeconds = 0;
+  let timerInterval = null;
+  let gameScale = 1.5;
 
-// ======= MATCH TIMER (pause-aware) =======
-function startMatchTimer() {
-  if (timerInterval) return;
-  timerInterval = setInterval(() => {
-    matchSeconds++;
-    const minutes = Math.floor(matchSeconds / 60);
-    const seconds = matchSeconds % 60;
-    timeEl.textContent = `Time: ${minutes}:${seconds.toString().padStart(2, '0')}`;
-  }, 1000);
-}
-function resumeMatchTimer() { startMatchTimer(); }
+  let flashTimeout = null;
 
-// ======= PAUSE OVERLAY INTEGRATION =======
-window.addEventListener('game:pause', (e) => {
-  const paused = !!e.detail?.paused;
-  if (paused) {
-    pauseMatchTimer();
-    pauseWaveTimer();
-  } else {
-    if (!gamePaused) {
-      resumeMatchTimer();
-      resumeWaveTimer();
+  const enemies = [];
+  const playerBullets = [];
+  const enemyBullets = [];
+
+  // wave timers
+  let waveTimeoutId = null;
+  let waveRemainingMs = 0;
+  let waveScheduledAt = 0;
+
+  // ─────────────────────────────────────────────────────────
+  // ROOT / LAYOUT
+  // ─────────────────────────────────────────────────────────
+  root.replaceChildren(); // start clean
+  root.style.position = 'relative';
+  root.style.width = '100%';
+  root.style.height = '100%';
+  root.style.overflow = 'hidden';
+  root.style.zIndex = '0';
+
+  // ======= TOP BAR =======
+  const topBar = document.createElement('div');
+  topBar.style.position = 'fixed';
+  topBar.style.top = '0';
+  topBar.style.left = '0';
+  topBar.style.width = '100%';
+  topBar.style.height = '50px';
+  topBar.style.zIndex = '2';
+  topBar.style.backgroundColor = '#222';
+  topBar.style.display = 'flex';
+  topBar.style.justifyContent = 'space-around';
+  topBar.style.alignItems = 'center';
+  topBar.style.boxSizing = 'border-box';
+  topBar.style.fontFamily = "var(--font-main)";
+  document.body.appendChild(topBar);
+
+  const scoreEl = document.createElement('div');
+  scoreEl.style.color = 'white';
+  scoreEl.textContent = `Score: ${score}`;
+  topBar.appendChild(scoreEl);
+
+  // ======= HEART LIVES =======
+  const livesContainer = document.createElement('div');
+  livesContainer.style.display = 'flex';
+  livesContainer.style.gap = '5px';
+  topBar.appendChild(livesContainer);
+
+  const heartImages = [];
+  function scaleValue(val) { return val * gameScale; }
+
+  for (let i = 0; i < lives; i++) {
+    const heart = document.createElement('img');
+    heart.src = './assets/elements/heart.svg';
+    heart.style.width = `${scaleValue(24)}px`;
+    heart.style.height = `${scaleValue(24)}px`;
+    heart.style.zIndex = '2';
+    livesContainer.appendChild(heart);
+    heartImages.push(heart);
+  }
+
+  function updateHearts() {
+    for (let i = 0; i < heartImages.length; i++) {
+      heartImages[i].src = i < lives
+        ? './assets/elements/heart.svg'
+        : './assets/elements/heart-dmg.svg';
     }
   }
-});
+  updateHearts();
 
-// ======= MAIN LOOP =======
-function animate() {
-  requestAnimationFrame(animate);
+  // ======= TIME & FPS =======
+  const timeEl = document.createElement('div');
+  timeEl.style.color = 'white';
+  timeEl.style.fontFamily = "var(--font-main)";
+  timeEl.textContent = 'Time: 0:00';
+  topBar.appendChild(timeEl);
 
-  const overlayPaused = window.cosmo?.isPaused?.() === true;
-  if (overlayPaused || gamePaused) return;
+  const fpsEl = document.createElement('div');
+  fpsEl.style.color = 'white';
+  fpsEl.style.fontFamily = "var(--font-main)";
+  fpsEl.textContent = 'FPS: 0';
+  topBar.appendChild(fpsEl);
 
-  const now = performance.now();
+  const fps = createFpsMeter(500);
 
-  // Input
-  player.setDirection({ w: isUp(), a: isLeft(), s: isDown(), d: isRight() });
-  if (isFire()) player.shoot();
-  if (isBoost()) player.dash();
-
-  // Update
-  player.update();
-
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    e.update(now);
-    if (e.isOutOfBounds()) {
-      e.removeSelf();
-      continue;
-    }
+  // SIZING HELPERS
+  function resizeTopBar() {
+    const height = window.innerHeight * 0.06 * gameScale;
+    topBar.style.height = `${height}px`;
+    topBar.style.fontSize = `${height * 0.4}px`;
+    const heartSize = height * 0.8;
+    heartImages.forEach(heart => {
+      heart.style.width = `${heartSize}px`;
+      heart.style.height = `${heartSize}px`;
+    });
   }
 
-  for (let i = playerBullets.length - 1; i >= 0; i--) {
-    const b = playerBullets[i];
-    b.x += b.vx;
-    b.y += b.vy;
-    if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
-      b.el.remove();
-      playerBullets.splice(i, 1);
-    }
+  function resizeGameArea() {
+    const topBarHeight = topBar.offsetHeight;
+    root.style.width = `${window.innerWidth}px`;
+    root.style.height = `${window.innerHeight - topBarHeight}px`;
+    root.style.marginTop = `${topBarHeight}px`;
   }
-
-  for (let i = enemyBullets.length - 1; i >= 0; i--) {
-    const b = enemyBullets[i];
-    b.x += b.vx;
-    b.y += b.vy;
-    if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
-      b.el.remove();
-      enemyBullets.splice(i, 1);
-    }
-  }
-
-  // Collisions — numeric AABB
-  const hitFlash = () => {
-    if (!player.alive) return;
-    player.el.style.opacity = '0.4';
-    if (flashTimeout) clearTimeout(flashTimeout);
-    flashTimeout = setTimeout(() => {
-      player.el.style.opacity = '1';
-      flashTimeout = null;
-    }, 200);
-  };
-
-  // Player ↔ Enemies
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    if (aabb(player, e) && player.alive) {
-      e.removeSelf();
-      lives--;
-      updateHearts();
-      if (lives <= 0) {
-        createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
-        killPlayer();
-        gameOver();
-        return;
-      } else {
-        hitFlash();
-      }
-    }
-  }
-
-  // PlayerBullets ↔ Enemies
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    for (let j = playerBullets.length - 1; j >= 0; j--) {
-      const b = playerBullets[j];
-      if (aabb(b, e)) {
-        createExplosion(e.x + e.w / 2, e.y + e.h / 2, scaleValue(64));
-        e.removeSelf();
-        b.el.remove();
-        playerBullets.splice(j, 1);
-        score += 10;
-        scoreEl.textContent = `Score: ${score}`;
-        playEnemyDeathSound();
-        break;
-      }
-    }
-  }
-
-  // EnemyBullets ↔ Player
-  for (let i = enemyBullets.length - 1; i >= 0; i--) {
-    const b = enemyBullets[i];
-    if (player.alive && aabb(b, player)) {
-      b.el.remove();
-      enemyBullets.splice(i, 1);
-      lives--;
-      updateHearts();
-      if (lives <= 0) {
-        createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
-        killPlayer();
-        gameOver();
-        return;
-      } else {
-        hitFlash();
-      }
-    }
-  }
-
-  // Render via transforms
-  player.render();
-  for (const e of enemies) e.render();
-  for (const b of playerBullets) {
-    b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
-  }
-  for (const b of enemyBullets) {
-    b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
-  }
-
-  // FPS
-  const smoothed = fps.tick();
-  fpsEl.textContent = `FPS: ${smoothed.toFixed(0)}`;
-}
-
-// ======= COUNTDOWN =======
-function startCountdown() {
-  const colors = ['red', 'yellow', 'green', 'white'];
-  let step = 0;
-  countdownEl.style.opacity = '1';
-
-  function nextStep() {
-    if (step < 3) {
-      countdownEl.textContent = (3 - step).toString();
-      countdownEl.style.color = colors[step++];
-      setTimeout(nextStep, 1000);
-    } else {
-      countdownEl.textContent = 'GO!';
-      countdownEl.style.color = colors[3];
-      countdownEl.style.transition = 'opacity 0.8s';
-      countdownEl.style.opacity = '0';
-      setTimeout(() => {
-        countdownEl.style.display = 'none';
-        player.x = window.innerWidth / 2 - player.w / 2;
-        player.y = window.innerHeight - scaleValue(120);
-        player.el.style.display = 'block';
-        player.noPowerEl.style.display = 'block';
-        player.alive = true;
-        gamePaused = false;
-        resumeMatchTimer();
-        scheduleNextWave(15000);
-      }, 800);
-    }
-  }
-  nextStep();
-}
-
-// ======= START GAME ON FIRST INPUT =======
-window.addEventListener('keydown', (e) => {
-  const k = e.key.toLowerCase();
-  if (!gameStarted && ['w','a','s','d',' ','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) {
-    startCountdown();
-    gameStarted = true;
-  }
-});
-
-// ======= RESIZE (debounced) =======
-const handleResize = () => {
-  const newWidth = window.innerWidth;
-  const newHeight = window.innerHeight;
-
-  if (lastWidth > 0 && lastHeight > 0) {
-    player.x = (player.x / lastWidth) * newWidth;
-    player.y = (player.y / lastHeight) * newHeight;
-  }
-
-  lastWidth = newWidth;
-  lastHeight = newHeight;
 
   resizeTopBar();
   resizeGameArea();
-  resizeCountdown();
 
-  player.w = scaleValue(50);
-  player.h = scaleValue(50);
-  player.el.style.width = `${player.w}px`;
-  player.el.style.height = `${player.h}px`;
-  player.noPowerEl.style.width = `${player.w}px`;
-  player.noPowerEl.style.height = `${player.h}px`;
+  // ======= COUNTDOWN =======
+  const countdownEl = document.createElement('div');
+  countdownEl.style.position = 'absolute';
+  countdownEl.style.top = '50%';
+  countdownEl.style.left = '50%';
+  countdownEl.style.transform = 'translate(-50%, -50%)';
+  countdownEl.style.fontFamily = 'monospace';
+  countdownEl.style.fontWeight = 'bold';
+  countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
+  countdownEl.style.zIndex = '2';
+  countdownEl.style.textAlign = 'center';
+  root.appendChild(countdownEl);
 
-  enemies.forEach(enemy => {
-    enemy.w = scaleValue(enemy.type.width);
-    enemy.h = scaleValue(enemy.type.height);
-    enemy.el.style.width = `${enemy.w}px`;
-    enemy.el.style.height = `${enemy.h}px`;
+  function resizeCountdown() {
+    countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
+  }
+
+  // ======= EXPLOSION (transform) =======
+  function createExplosion(x, y, size = 64) {
+    const explosion = document.createElement('img');
+    explosion.src = explosionImg;
+    explosion.style.position = 'absolute';
+    explosion.style.width = `${size}px`;
+    explosion.style.height = `${size}px`;
+    explosion.style.pointerEvents = 'none';
+    explosion.style.zIndex = '2';
+    explosion.style.willChange = 'transform';
+    root.appendChild(explosion);
+    setTransform(explosion, x - size / 2, y - size / 2);
+    setT(() => explosion.remove(), 700);
+  }
+
+  // ======= GAME OVER / DEATH HELPERS =======
+  function pauseMatchTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function clearWaveTimer() {
+    if (waveTimeoutId) {
+      clearTimeout(waveTimeoutId);
+      waveTimeoutId = null;
+    }
+  }
+
+  function killPlayer() {
+    if (flashTimeout) { clearTimeout(flashTimeout); flashTimeout = null; }
+    player.el.style.display = 'none';
+    player.noPowerEl.style.display = 'none';
+    player.alive = false;
+  }
+
+  function gameOver(win = false) {
+    gamePaused = true;
+    pauseMatchTimer();
+    clearWaveTimer();
+
+    const endScreen = document.createElement('img');
+    endScreen.src = win ? './assets/elements/stay-hard.jpg' : './assets/elements/gameover.png';
+    endScreen.style.position = 'absolute';
+    endScreen.style.top = '50%';
+    endScreen.style.left = '50%';
+    endScreen.style.transform = 'translate(-50%, -50%)';
+    endScreen.style.width = `${window.innerWidth * 0.5}px`;
+    endScreen.style.height = 'auto';
+    endScreen.style.zIndex = '20';
+    root.appendChild(endScreen);
+
+    // keep your space-to-reload behavior (optional; main handles restarts too)
+    const restartListener = (e) => { if (e.key === ' ') location.reload(); };
+    addListener(window, 'keydown', restartListener);
+  }
+
+  // ======= PLAYER =======
+  class Player {
+    constructor(imagePowered, imageNoPower) {
+      this.w = scaleValue(50);
+      this.h = scaleValue(50);
+      this.x = window.innerWidth / 2 - this.w / 2;
+      this.y = window.innerHeight - scaleValue(120);
+      this.vx = 0;
+      this.vy = 0;
+      this.rot = 0;
+
+      this.shootCooldown = false;
+      this.isDashing = false;
+      this.dashCooldown = false;
+      this.dashPower = scaleValue(15);
+      this.dashDuration = 150;
+      this.dashCooldownTime = 1500;
+
+      this.noPowerEl = document.createElement('img');
+      this.noPowerEl.src = imageNoPower;
+      this.noPowerEl.className = 'player entity';
+      this.noPowerEl.style.width = `${this.w}px`;
+      this.noPowerEl.style.height = `${this.h}px`;
+      this.noPowerEl.style.zIndex = '2';
+      this.noPowerEl.style.position = 'absolute';
+      this.noPowerEl.style.willChange = 'transform';
+      root.appendChild(this.noPowerEl);
+
+      this.el = document.createElement('img');
+      this.el.src = imagePowered;
+      this.el.className = 'player entity';
+      this.el.style.width = `${this.w}px`;
+      this.el.style.height = `${this.h}px`;
+      this.el.style.transition = 'opacity 0.3s ease';
+      this.el.style.zIndex = '3';
+      this.el.style.position = 'absolute';
+      this.el.style.willChange = 'transform';
+      root.appendChild(this.el);
+
+      this.alive = true;
+
+      // hide until countdown finishes
+      this.el.style.display = 'none';
+      this.noPowerEl.style.display = 'none';
+    }
+
+    setDirection(k) {
+      if (this.isDashing || !this.alive) return;
+
+      let dx = 0, dy = 0;
+      if (k.w) dy -= 1;
+      if (k.s) dy += 1;
+      if (k.a) dx -= 1;
+      if (k.d) dx += 1;
+
+      const speed = scaleValue(5);
+      const diag = Math.SQRT1_2;
+      this.vx = dx && dy ? dx * speed * diag : dx * speed;
+      this.vy = dx && dy ? dy * speed * diag : dy * speed;
+
+      if (dx || dy) this.rot = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+    }
+
+    dash() {
+      if (this.dashCooldown || this.isDashing || !this.alive) return;
+      this.isDashing = true;
+      this.dashCooldown = true;
+
+      const angle = (this.rot - 90) * Math.PI / 180;
+      this.vx = Math.cos(angle) * this.dashPower;
+      this.vy = Math.sin(angle) * this.dashPower;
+      this.el.style.opacity = '0';
+
+      setT(() => { this.vx = 0; this.vy = 0; this.isDashing = false; }, this.dashDuration);
+      setT(() => { this.dashCooldown = false; this.el.style.opacity = '1'; }, this.dashCooldownTime);
+    }
+
+    shoot() {
+      if (this.shootCooldown || !this.alive) return;
+      this.shootCooldown = true;
+      setT(() => this.shootCooldown = false, 300);
+
+      const centerX = this.x + this.w / 2;
+      const centerY = this.y + this.h / 2;
+      const angleRad = (this.rot - 90) * Math.PI / 180;
+
+      createPlayerBullet(centerX, centerY, angleRad, this.rot);
+    }
+
+    update() {
+      if (!this.alive) return;
+      this.x += this.vx;
+      this.y += this.vy;
+      this.wrap();
+    }
+
+    render() {
+      if (!this.alive) return;
+      this.el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) rotate(${this.rot}deg)`;
+      this.noPowerEl.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) rotate(${this.rot}deg)`;
+    }
+
+    wrap() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (this.x > w) this.x = -this.w;
+      if (this.x + this.w < 0) this.x = w;
+      if (this.y > h) this.y = -this.h;
+      if (this.y + this.h < 0) this.y = h;
+    }
+  }
+
+  // ======= ENTITIES ARRAYS / PLAYER INSTANCE =======
+  const player = new Player(
+    './assets/entities/player_models/super_nova/power.svg',
+    './assets/entities/player_models/super_nova/nopower.svg'
+  );
+
+  // -------- Factories: numeric models from the start --------
+  function createEnemy(type) {
+    const w = scaleValue(type.width);
+    const h = scaleValue(type.height);
+
+    let x, y;
+    const side = Math.floor(Math.random() * 4);
+    switch (side) {
+      case 0: x = Math.random() * window.innerWidth; y = -h; break;
+      case 1: x = Math.random() * window.innerWidth; y = window.innerHeight + h; break;
+      case 2: x = -w; y = Math.random() * window.innerHeight; break;
+      case 3: x = window.innerWidth + w; y = Math.random() * window.innerHeight; break;
+    }
+
+    const el = document.createElement('img');
+    el.src = type.img;
+    el.alt = type.name;
+    el.className = 'enemy entity';
+    el.style.position = 'absolute';
+    el.style.width = `${w}px`;
+    el.style.height = `${h}px`;
+    el.style.zIndex = '1';
+    el.style.willChange = 'transform';
+    root.appendChild(el);
+
+    const enemy = {
+      type,
+      el, x, y, w, h,
+      vx: 0, vy: 0, rot: 0,
+      zigzagCounter: 0,
+      lastShot: 0,
+      update(nowMs) {
+        switch (this.type.behavior) {
+          case 'straight':
+            if (!this.vx && !this.vy) {
+              const angle = Math.random() * 2 * Math.PI;
+              this.vx = Math.cos(angle) * this.type.speed;
+              this.vy = Math.sin(angle) * this.type.speed;
+            }
+            break;
+          case 'zigzag':
+            this.zigzagCounter++;
+            this.vx = this.type.speed;
+            this.vy = Math.sin(this.zigzagCounter * 0.1) * 5 * this.type.speed;
+            break;
+          case 'chase': {
+            const dx = (player.x - this.x);
+            const dy = (player.y - this.y);
+            const dist = Math.hypot(dx, dy) || 1;
+            this.vx = (dx / dist) * this.type.speed;
+            this.vy = (dy / dist) * this.type.speed;
+            break;
+          }
+        }
+        this.x += this.vx;
+        this.y += this.vy;
+
+        if (this.type.ability === 'shoot') {
+          if (nowMs - this.lastShot > this.type.shootCooldown) {
+            const centerX = this.x + this.w / 2;
+            const centerY = this.y + this.h / 2;
+            const dx = (player.x + player.w / 2) - centerX;
+            const dy = (player.y + player.h / 2) - centerY;
+            const angleRad = Math.atan2(dy, dx);
+            createEnemyBullet(centerX, centerY, angleRad);
+            this.lastShot = nowMs;
+          }
+        }
+      },
+      render() { el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`; },
+      isOutOfBounds() {
+        return (
+          this.x < -100 || this.x > window.innerWidth + 100 ||
+          this.y < -100 || this.y > window.innerHeight + 100
+        );
+      },
+      removeSelf() {
+        this.el.remove();
+        const idx = enemies.indexOf(this);
+        if (idx >= 0) enemies.splice(idx, 1);
+      }
+    };
+
+    enemy.render?.();
+    return enemy;
+  }
+
+  function createPlayerBullet(originX, originY, angleRad, rotDeg) {
+    const bw = scaleValue(16), bh = scaleValue(16);
+    const speed = scaleValue(10);
+
+    const el = document.createElement('img');
+    el.src = imageProjectile;
+    el.className = 'bullet entity';
+    el.style.position = 'absolute';
+    el.style.width = `${bw}px`;
+    el.style.height = `${bh}px`;
+    el.style.zIndex = '1';
+    el.style.willChange = 'transform';
+    root.appendChild(el);
+
+    const b = {
+      el, x: originX - bw / 2, y: originY - bh / 2, w: bw, h: bh,
+      vx: Math.cos(angleRad) * speed,
+      vy: Math.sin(angleRad) * speed,
+      rot: rotDeg
+    };
+
+    el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    playerBullets.push(b);
+    return b;
+  }
+
+  function createEnemyBullet(originX, originY, angleRad) {
+    const bw = scaleValue(12), bh = scaleValue(12);
+    const speed = scaleValue(5);
+
+    const el = document.createElement('img');
+    el.src = './assets/entities/projectiles/pellet.png';
+    el.className = 'bullet entity';
+    el.style.position = 'absolute';
+    el.style.width = `${bw}px`;
+    el.style.height = `${bh}px`;
+    el.style.zIndex = '0';
+    el.style.willChange = 'transform';
+    root.appendChild(el);
+
+    const rotDeg = angleRad * (180 / Math.PI) + 90;
+
+    const b = {
+      el, x: originX - bw / 2, y: originY - bh / 2, w: bw, h: bh,
+      vx: Math.cos(angleRad) * speed,
+      vy: Math.sin(angleRad) * speed,
+      rot: rotDeg
+    };
+
+    el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    enemyBullets.push(b);
+    return b;
+  }
+
+  // ======= WAVES (pause-aware scheduler) =======
+  function spawnWave(waveIndex) {
+    const wave = waves[waveIndex];
+    for (let i = 0; i < wave.enemyCount; i++) {
+      const typeName = wave.types[Math.floor(Math.random() * wave.types.length)];
+      const type = enemyTypes.find(t => t.name === typeName);
+      enemies.push(createEnemy({ ...type, speed: type.speed * wave.speedMultiplier }));
+    }
+  }
+
+  function scheduleNextWave(delayMs = 15000) {
+    clearWaveTimer();
+    waveRemainingMs = delayMs;
+    waveScheduledAt = performance.now() + delayMs;
+    waveTimeoutId = setT(() => {
+      if (currentWave >= waves.length) { gameOver(true); return; }
+      spawnWave(currentWave++);
+      scheduleNextWave(15000);
+    }, delayMs);
+  }
+
+  function pauseWaveTimer() {
+    if (!waveTimeoutId) return;
+    const now = performance.now();
+    waveRemainingMs = Math.max(0, waveScheduledAt - now);
+    clearWaveTimer();
+  }
+
+  function resumeWaveTimer() {
+    if (currentWave >= waves.length) return;
+    const ms = Math.max(1, waveRemainingMs || 1);
+    scheduleNextWave(ms);
+  }
+
+  // ======= MATCH TIMER (pause-aware) =======
+  function startMatchTimer() {
+    if (timerInterval) return;
+    timerInterval = setI(() => {
+      matchSeconds++;
+      const minutes = Math.floor(matchSeconds / 60);
+      const seconds = matchSeconds % 60;
+      timeEl.textContent = `Time: ${minutes}:${seconds.toString().padStart(2, '0')}`;
+    }, 1000);
+  }
+  function resumeMatchTimer() { startMatchTimer(); }
+
+  // ======= PAUSE OVERLAY INTEGRATION =======
+  addListener(window, 'game:pause', (e) => {
+    const paused = !!e.detail?.paused;
+    if (paused) {
+      pauseMatchTimer();
+      pauseWaveTimer();
+    } else {
+      if (!gamePaused) {
+        resumeMatchTimer();
+        resumeWaveTimer();
+      }
+    }
   });
 
-  const heartSize = window.innerHeight * 0.04 * gameScale * 0.8;
-  heartImages.forEach(heart => {
-    heart.style.width = `${heartSize}px`;
-    heart.style.height = `${heartSize}px`;
-  });
+  // ======= MAIN LOOP =======
+  let last = performance.now();
+  function animate() {
+    rafId = requestAnimationFrame(animate);
 
-  player.render();
-  for (const e of enemies) e.render();
-  for (const b of playerBullets) {
-    b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    const overlayPaused = window.cosmo?.isPaused?.() === true;
+    if (overlayPaused || gamePaused) { last = performance.now(); return; }
+
+    const now = performance.now();
+    const dt = Math.min(50, now - last);
+    last = now;
+
+    // Input
+    player.setDirection({ w: isUp(), a: isLeft(), s: isDown(), d: isRight() });
+    if (isFire()) player.shoot();
+    if (isBoost()) player.dash();
+
+    // Update
+    player.update();
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      e.update(now);
+      if (e.isOutOfBounds()) {
+        e.removeSelf();
+        continue;
+      }
+    }
+
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+      const b = playerBullets[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
+        b.el.remove();
+        playerBullets.splice(i, 1);
+      }
+    }
+
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+      const b = enemyBullets[i];
+      b.x += b.vx;
+      b.y += b.vy;
+      if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
+        b.el.remove();
+        enemyBullets.splice(i, 1);
+      }
+    }
+
+    // Collisions — numeric AABB
+    const hitFlash = () => {
+      if (!player.alive) return;
+      player.el.style.opacity = '0.4';
+      if (flashTimeout) clearTimeout(flashTimeout);
+      flashTimeout = setT(() => {
+        player.el.style.opacity = '1';
+        flashTimeout = null;
+      }, 200);
+    };
+
+    // Player ↔ Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (aabb(player, e) && player.alive) {
+        e.removeSelf();
+        lives--;
+        updateHearts();
+        if (lives <= 0) {
+          createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
+          killPlayer();
+          gameOver();
+          return;
+        } else {
+          hitFlash();
+        }
+      }
+    }
+
+    // PlayerBullets ↔ Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      for (let j = playerBullets.length - 1; j >= 0; j--) {
+        const b = playerBullets[j];
+        if (aabb(b, e)) {
+          createExplosion(e.x + e.w / 2, e.y + e.h / 2, scaleValue(64));
+          e.removeSelf();
+          b.el.remove();
+          playerBullets.splice(j, 1);
+          score += 10;
+          scoreEl.textContent = `Score: ${score}`;
+          playEnemyDeathSound();
+          break;
+        }
+      }
+    }
+
+    // EnemyBullets ↔ Player
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+      const b = enemyBullets[i];
+      if (player.alive && aabb(b, player)) {
+        b.el.remove();
+        enemyBullets.splice(i, 1);
+        lives--;
+        updateHearts();
+        if (lives <= 0) {
+          createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
+          killPlayer();
+          gameOver();
+          return;
+        } else {
+          hitFlash();
+        }
+      }
+    }
+
+    // Render via transforms
+    player.render();
+    for (const e of enemies) e.render();
+    for (const b of playerBullets) {
+      b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    }
+    for (const b of enemyBullets) {
+      b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    }
+
+    // FPS
+    const smoothed = fps.tick();
+    fpsEl.textContent = `FPS: ${smoothed.toFixed(0)}`;
   }
-  for (const b of enemyBullets) {
-    b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+
+  // ======= COUNTDOWN =======
+  function startCountdown() {
+    const colors = ['red', 'yellow', 'green', 'white'];
+    let step = 0;
+    countdownEl.style.opacity = '1';
+
+    function nextStep() {
+      if (step < 3) {
+        countdownEl.textContent = (3 - step).toString();
+        countdownEl.style.color = colors[step++];
+        setT(nextStep, 1000);
+      } else {
+        countdownEl.textContent = 'GO!';
+        countdownEl.style.color = colors[3];
+        countdownEl.style.transition = 'opacity 0.8s';
+        countdownEl.style.opacity = '0';
+        setT(() => {
+          countdownEl.style.display = 'none';
+          player.x = window.innerWidth / 2 - player.w / 2;
+          player.y = window.innerHeight - scaleValue(120);
+          player.el.style.display = 'block';
+          player.noPowerEl.style.display = 'block';
+          player.alive = true;
+          gamePaused = false;
+          resumeMatchTimer();
+          scheduleNextWave(15000);
+        }, 800);
+      }
+    }
+    nextStep();
   }
-};
 
-const onResize = debounce(handleResize, 150);
-window.addEventListener('resize', onResize);
+  // ======= START GAME ON FIRST INPUT =======
+  const firstKeys = new Set(['w','a','s','d',' ','shift','arrowleft','arrowright','arrowup','arrowdown']);
+  const onFirstKey = (e) => {
+    const k = e.key?.toLowerCase?.();
+    if (!gameStarted && firstKeys.has(k)) {
+      startCountdown();
+      gameStarted = true;
+    }
+  };
+  addListener(window, 'keydown', onFirstKey);
 
-// ======= WAVES/TIMERS helpers above already define pauseMatchTimer/clearWaveTimer =======
+  // ======= RESIZE (debounced) =======
+  const handleResize = () => {
+    const newWidth = window.innerWidth;
+    const newHeight = window.innerHeight;
 
-// ======= BOOT =======
-animate();
+    if (lastWidth > 0 && lastHeight > 0) {
+      player.x = (player.x / lastWidth) * newWidth;
+      player.y = (player.y / lastHeight) * newHeight;
+    }
+
+    lastWidth = newWidth;
+    lastHeight = newHeight;
+
+    resizeTopBar();
+    resizeGameArea();
+    resizeCountdown();
+
+    player.w = scaleValue(50);
+    player.h = scaleValue(50);
+    player.el.style.width = `${player.w}px`;
+    player.el.style.height = `${player.h}px`;
+    player.noPowerEl.style.width = `${player.w}px`;
+    player.noPowerEl.style.height = `${player.h}px`;
+
+    enemies.forEach(enemy => {
+      enemy.w = scaleValue(enemy.type.width);
+      enemy.h = scaleValue(enemy.type.height);
+      enemy.el.style.width = `${enemy.w}px`;
+      enemy.el.style.height = `${enemy.h}px`;
+    });
+
+    const heartSize = window.innerHeight * 0.04 * gameScale * 0.8;
+    heartImages.forEach(heart => {
+      heart.style.width = `${heartSize}px`;
+      heart.style.height = `${heartSize}px`;
+    });
+
+    player.render();
+    for (const e of enemies) e.render();
+    for (const b of playerBullets) {
+      b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    }
+    for (const b of enemyBullets) {
+      b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    }
+  };
+  const onResize = debounce(handleResize, 150);
+  addListener(window, 'resize', onResize);
+
+  // ======= BOOT LOOP =======
+  rafId = requestAnimationFrame(animate);
+
+  // ======= PUBLIC TEARDOWN =======
+  function teardown() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+
+    timers.forEach(t => t.kind === 'iv' ? clearInterval(t.id) : clearTimeout(t.id));
+    timers = [];
+
+    listeners.forEach(({ target, type, fn, opts }) => {
+      try { target.removeEventListener(type, fn, opts); } catch {}
+    });
+    listeners.length = 0;
+
+    // Cancel stray timeouts
+    if (flashTimeout) { clearTimeout(flashTimeout); flashTimeout = null; }
+
+    // Clear wave + match timers
+    clearWaveTimer();
+    pauseMatchTimer();
+
+    // Remove DOM
+    try { root.replaceChildren(); } catch {}
+    try { topBar.remove(); } catch {}
+
+    // Remove entities safely
+    enemies.splice(0).forEach(e => { try { e.el.remove(); } catch {} });
+    playerBullets.splice(0).forEach(b => { try { b.el.remove(); } catch {} });
+    enemyBullets.splice(0).forEach(b => { try { b.el.remove(); } catch {} });
+  }
+
+  return { teardown };
+}
