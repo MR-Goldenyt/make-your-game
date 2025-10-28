@@ -331,10 +331,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       createPlayerBullet(centerX, centerY, angleRad, this.rot);
     }
 
-    update() {
+    // NOTE: accepts scale (multiplier compared to 60fps baseline)
+    update(scale = 1) {
       if (!this.alive) return;
-      this.x += this.vx;
-      this.y += this.vy;
+      // apply velocity scaled so movement is frame-rate independent
+      this.x += this.vx * scale;
+      this.y += this.vy * scale;
       this.wrap();
     }
 
@@ -391,7 +393,8 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       vx: 0, vy: 0, rot: 0,
       zigzagCounter: 0,
       lastShot: 0,
-      update(nowMs) {
+      // NOTE: update accepts (nowMs, scale) where scale is multiplier vs 60fps baseline
+      update(nowMs, scale = 1) {
         switch (this.type.behavior) {
           case 'straight':
             if (!this.vx && !this.vy) {
@@ -414,8 +417,10 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
             break;
           }
         }
-        this.x += this.vx;
-        this.y += this.vy;
+
+        // apply velocities using the same scale multiplier as player
+        this.x += this.vx * scale;
+        this.y += this.vy * scale;
 
         if (this.type.ability === 'shoot') {
           if (nowMs - this.lastShot > this.type.shootCooldown) {
@@ -561,7 +566,17 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   });
 
+  // ======= MAIN LOOP =======
   let fpsCap = getFpsCap();
+  // uncomment if realtime fps update is needed
+  // window.addEventListener('settings:fpsCap', e => {
+  //   fpsCap = e.detail.fps;
+  // });
+
+  // We'll treat the existing velocity numbers as "per 60fps-frame" units to preserve
+  // behavior at the 60fps baseline. Then we compute a scale factor so movement is
+  // independent of the actual framerate.
+  const BASE_FRAME_MS = 1000 / 60; // baseline frame duration (60 fps)
   let lastFrameTime = performance.now();
   let accumulatedTime = 0;
 
@@ -571,34 +586,51 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     const overlayPaused = window.cosmo?.isPaused?.() === true;
     if (overlayPaused || gamePaused) { lastFrameTime = performance.now(); return; }
 
+    // accumulate time since last RAF
     const delta = now - lastFrameTime;
     lastFrameTime = now;
     accumulatedTime += delta;
 
+    // desired per-step frame duration (based on fpsCap)
     const frameDuration = 1000 / fpsCap;
-    if (accumulatedTime < frameDuration) return;
 
+    // if not enough accumulated time to run a simulation step, bail out (we skip updates & render)
+    if (accumulatedTime < frameDuration) {
+      // We still want a regular fps tick only when we actually render. Because we are skipping,
+      // do not tick fps here to avoid misleading low counts.
+      return;
+    }
+
+    // Convert frameDuration into a scale relative to the 60fps baseline.
+    // Example: if frameDuration = 16.666 -> scale = 1 (60fps baseline)
+    // If frameDuration = 33.333 (30fps cap) -> scale = 2 (positions move twice per simulation step)
+    const frameScale = frameDuration / BASE_FRAME_MS;
+
+    // run fixed-step updates for each accumulated frame. This allows simulation to catch up
+    // if extra time has passed (we also cap dt per-step via the frameDuration logic).
     while (accumulatedTime >= frameDuration) {
-      const dt = Math.min(50, frameDuration);
-
       // ----- INPUT -----
+      // keep exactly as before — input fires every simulation tick
       player.setDirection({ w: isUp(), a: isLeft(), s: isDown(), d: isRight() });
       if (isFire()) player.shoot();
       if (isBoost()) player.dash();
 
       // ----- UPDATE -----
-      player.update();
+      // player.update now takes (scale) to move in a framerate-independent way
+      player.update(frameScale);
 
+      // enemies: pass now and scale
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
-        e.update(now);
+        e.update(now, frameScale);
         if (e.isOutOfBounds()) { e.removeSelf(); continue; }
       }
 
+      // bullets: apply scaled movement
       for (let i = playerBullets.length - 1; i >= 0; i--) {
         const b = playerBullets[i];
-        b.x += b.vx;
-        b.y += b.vy;
+        b.x += b.vx * frameScale;
+        b.y += b.vy * frameScale;
         if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
           b.el.remove();
           playerBullets.splice(i, 1);
@@ -607,8 +639,8 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
       for (let i = enemyBullets.length - 1; i >= 0; i--) {
         const b = enemyBullets[i];
-        b.x += b.vx;
-        b.y += b.vy;
+        b.x += b.vx * frameScale;
+        b.y += b.vy * frameScale;
         if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
           b.el.remove();
           enemyBullets.splice(i, 1);
@@ -683,10 +715,10 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
 
     // ----- FPS DISPLAY -----
+    // we tick fps when we render (so displayed FPS corresponds to actual renders)
     const smoothed = fps.tick();
     fpsEl.textContent = `FPS: ${smoothed.toFixed(0)}`;
   }
-
 
   // ======= COUNTDOWN =======
   function startCountdown() {
