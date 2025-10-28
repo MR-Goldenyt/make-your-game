@@ -87,36 +87,93 @@ export function createOptionsMenu(onBack) {
   });
 
   // --- FPS CAP ---
-  const fpsValues = [60, 75, 120, 144, 165, 240];
-  let currentFpsIndex = fpsValues.indexOf(parseInt(localStorage.getItem('fpsCap')) || 60);
+  // Available FPS options
+  const fpsValues = [60, 75, 120, 144, 165, 240, 300, 360];
+  let monitorRefreshRate = 60; // fallback
+  let frames = 0;
+  let lastTime = performance.now();
+
+  // Elements
   const fpsRow = root.querySelector('#fpsOption');
   const fpsValueEl = root.querySelector('#fpsValue');
   const fpsLeft = root.querySelector('#fpsLeft');
   const fpsRight = root.querySelector('#fpsRight');
 
+  // Read saved FPS once
+  let savedFps = parseInt(localStorage.getItem('fpsCap')) || 60;
+  fpsValueEl.textContent = savedFps; // Always display immediately
+
+  // Current allowed FPS (initial assumption)
+  let currentFpsValues = fpsValues.filter(fps => fps <= monitorRefreshRate);
+  let currentFpsIndex = currentFpsValues.includes(savedFps)
+    ? currentFpsValues.indexOf(savedFps)
+    : currentFpsValues.length - 1;
+
+  // Save + update UI
   function updateFpsDisplay() {
-    fpsValueEl.textContent = fpsValues[currentFpsIndex];
-    localStorage.setItem('fpsCap', fpsValues[currentFpsIndex]);
-    window.dispatchEvent(new CustomEvent('settings:fpsCap', { detail: { fps: fpsValues[currentFpsIndex] } }));
+    const fps = currentFpsValues[currentFpsIndex];
+    fpsValueEl.textContent = fps;
+    localStorage.setItem('fpsCap', fps);
+    savedFps = fps; // keep cache in sync
+    window.dispatchEvent(new CustomEvent('settings:fpsCap', { detail: { fps } }));
   }
 
+  // Change FPS with buttons/keys
   function changeFps(delta) {
-    currentFpsIndex = (currentFpsIndex + delta + fpsValues.length) % fpsValues.length;
+    currentFpsIndex = (currentFpsIndex + delta + currentFpsValues.length) % currentFpsValues.length;
     updateFpsDisplay();
   }
 
+  // Refresh‑rate detection loop (safe version)
+  function detectRefreshRate() {
+    // Skip when hidden (e.g., alt‑tab)
+    if (document.visibilityState === 'visible') {
+      frames++;
+      const now = performance.now();
+      const elapsed = now - lastTime;
+
+      if (elapsed >= 1000) {
+        const measured = Math.round(frames / (elapsed / 1000));
+
+        // Only update if value is sane (between 30–1000 Hz)
+        if (measured >= 30 && measured <= 1000) {
+          monitorRefreshRate = measured;
+          const allowed = fpsValues.filter(fps => fps <= monitorRefreshRate);
+
+          // Only touch display if saved FPS is no longer valid
+          if (!allowed.includes(savedFps)) {
+            currentFpsValues = allowed;
+            currentFpsIndex = allowed.length - 1;
+            updateFpsDisplay();
+          } else {
+            currentFpsValues = allowed;
+          }
+        }
+
+        frames = 0;
+        lastTime = now;
+      }
+    }
+    requestAnimationFrame(detectRefreshRate);
+  }
+  requestAnimationFrame(detectRefreshRate);
+
+
+  // Attach button/key events
   fpsLeft.addEventListener('click', () => changeFps(-1));
   fpsRight.addEventListener('click', () => changeFps(1));
   fpsRow.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') { changeFps(-1); e.preventDefault(); }
     else if (e.key === 'ArrowRight') { changeFps(1); e.preventDefault(); }
   });
-  fpsRow.addEventListener('mouseenter', () => info.innerHTML = `<h2>FPS Cap</h2><p>Limits the maximum frames per second. Choose higher for smoother gameplay or lower to save performance.</p>`);
-  fpsRow.addEventListener('focus', () => info.innerHTML = `<h2>FPS Cap</h2><p>Limits the maximum frames per second. Choose higher for smoother gameplay or lower to save performance.</p>`);
+
+  // Hover info
+  fpsRow.addEventListener('mouseenter', () => info.innerHTML = `<h2>FPS Cap</h2><p>Limits the maximum frames per second. Choose higher for smoother gameplay or lower to save performance.</p><p style="margin-top:4px;font-size:0.85em;color:#aaa;">Only FPS <= your monitor's refresh rate are shown</p>`);
+  fpsRow.addEventListener('focus', () => info.innerHTML = `<h2>FPS Cap</h2><p>Limits the maximum frames per second. Choose higher for smoother gameplay or lower to save performance.</p><p style="margin-top:4px;font-size:0.85em;color:#aaa;">Only FPS <= your monitor's refresh rate are shown</p>`);
+
   fpsRow.tabIndex = 0;
   fpsLeft.tabIndex = -1;
   fpsRight.tabIndex = -1;
-  updateFpsDisplay();
 
   // --- BACK BUTTON ---
   const btnBack = root.querySelector('#btnBack');
