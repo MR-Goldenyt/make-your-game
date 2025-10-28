@@ -232,6 +232,32 @@ body {
   outline-offset: 2px;
 }
 
+
+#optionsWrapper .menu-buttons {
+  gap: 20px;
+}
+
+/* Add padding inside each row so the focus glow has room */
+#optionsWrapper .option-row,
+#optionsWrapper #fpsOption {
+  padding: 8px 12px;
+}
+
+#optionsWrapper .option-row:hover {
+  outline: 2px solid #86efac;
+  outline-offset: 2px;
+}
+
+#optionsWrapper .option-row:focus-visible {
+  outline: 2px solid #86efac;
+  outline-offset: 2px;
+}
+
+#optionsWrapper :is(button, .btn8):focus-visible {
+  outline: 2px solid #86efac;
+  outline-offset: 2px;
+}
+
 /* Focus ring for keyboard users */
 #mainMenu :is(button, .btn8):focus-visible {
   outline: 2px solid #86efac;

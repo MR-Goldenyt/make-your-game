@@ -47,26 +47,40 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
   // Hint span
   const hintSpan = btnStart.querySelector('.hint');
 
+  // Labels mapping to avoid span being included
+  const labels = {
+    btnStart: 'Start Game',
+    btnPlayer: 'Player Select',
+    btnOptions: 'Options'
+  };
+
   const setPanel = (title, text) => {
     panel.innerHTML = `<h2>${title}</h2><p>${text}</p>`;
   };
 
   // Hover/Focus context text
+  let hoveredButton = null;
   focusables.forEach(btn => {
     btn.addEventListener('mouseenter', () => {
-      setPanel(btn.textContent.trim(), btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
-        : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
-          : 'Audio, difficulty, and accessibility settings.');
-      moveHint(btn);
+      setPanel(labels[btn.id],
+        btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
+          : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
+            : 'Audio, difficulty, and accessibility settings.'
+      );
       hoveredButton = btn;
+      focusBtn(btn);
     });
-    btn.addEventListener('mouseleave', () => hoveredButton = null);
+
+    // Uncomment if you want hoveredButton to reset on mouse leave
+    // btn.addEventListener('mouseleave', () => hoveredButton = null);
 
     btn.addEventListener('focus', () => {
-      setPanel(btn.textContent.trim(), btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
-        : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
-          : 'Audio, difficulty, and accessibility settings.');
-      moveHint(btn);
+      setPanel(labels[btn.id],
+        btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
+          : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
+            : 'Audio, difficulty, and accessibility settings.'
+      );
+      focusBtn(btn);
     });
   });
 
@@ -94,11 +108,21 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
 
   // Keyboard navigation
   let i = parseInt(localStorage.getItem(MENU_KEY)) || 0;
-  let hoveredButton = null;
+  hoveredButton = null;
 
-  function focusBtn(idx) {
-    i = (idx + focusables.length) % focusables.length;
-    focusables[i].focus();
+  function focusBtn(target) {
+    let idx;
+
+    if (target instanceof HTMLElement) {
+      // If a button element is passed, find its index
+      idx = focusables.indexOf(target);
+      if (idx === -1) return; // Not in focusables, do nothing
+    } else {
+      // If an index is passed, wrap it
+      idx = (target + focusables.length) % focusables.length;
+    }
+
+    i = idx;
     moveHint(focusables[i]);
   }
 
@@ -106,6 +130,7 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     if (!btn) return;
     if (hintSpan.parentElement) hintSpan.parentElement.removeChild(hintSpan);
     btn.appendChild(hintSpan);
+    btn.focus()
   }
 
   root.addEventListener('keydown', (e) => {

@@ -1,6 +1,6 @@
 // scripts/game.js
 import { enemyTypes, waves, explosionImg } from './models.js';
-import { setTransform, aabb, createFpsMeter } from './utils.js'; // ← no debounce import
+import { setTransform, aabb, createFpsMeter, getFpsCap } from './utils.js'; // ← no debounce import
 import { setupInput, isLeft, isRight, isUp, isDown, isFire, isBoost } from './input.js';
 
 // ======= Small local debounce (avoids import crash) =======
@@ -561,122 +561,118 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   });
 
-  // ======= MAIN LOOP =======
-  let last = performance.now();
-  function animate() {
+  let fpsCap = getFpsCap();
+  let lastFrameTime = performance.now();
+  let accumulatedTime = 0;
+
+  function animate(now = performance.now()) {
     rafId = requestAnimationFrame(animate);
 
     const overlayPaused = window.cosmo?.isPaused?.() === true;
-    if (overlayPaused || gamePaused) { last = performance.now(); return; }
+    if (overlayPaused || gamePaused) { lastFrameTime = performance.now(); return; }
 
-    const now = performance.now();
-    const dt = Math.min(50, now - last);
-    last = now;
+    const delta = now - lastFrameTime;
+    lastFrameTime = now;
+    accumulatedTime += delta;
 
-    // Input
-    player.setDirection({ w: isUp(), a: isLeft(), s: isDown(), d: isRight() });
-    if (isFire()) player.shoot();
-    if (isBoost()) player.dash();
+    const frameDuration = 1000 / fpsCap;
+    if (accumulatedTime < frameDuration) return;
 
-    // Update
-    player.update();
+    while (accumulatedTime >= frameDuration) {
+      const dt = Math.min(50, frameDuration);
 
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      e.update(now);
-      if (e.isOutOfBounds()) {
-        e.removeSelf();
-        continue;
+      // ----- INPUT -----
+      player.setDirection({ w: isUp(), a: isLeft(), s: isDown(), d: isRight() });
+      if (isFire()) player.shoot();
+      if (isBoost()) player.dash();
+
+      // ----- UPDATE -----
+      player.update();
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.update(now);
+        if (e.isOutOfBounds()) { e.removeSelf(); continue; }
       }
-    }
 
-    for (let i = playerBullets.length - 1; i >= 0; i--) {
-      const b = playerBullets[i];
-      b.x += b.vx;
-      b.y += b.vy;
-      if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
-        b.el.remove();
-        playerBullets.splice(i, 1);
-      }
-    }
-
-    for (let i = enemyBullets.length - 1; i >= 0; i--) {
-      const b = enemyBullets[i];
-      b.x += b.vx;
-      b.y += b.vy;
-      if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
-        b.el.remove();
-        enemyBullets.splice(i, 1);
-      }
-    }
-
-    // Collisions — numeric AABB
-    const hitFlash = () => {
-      if (!player.alive) return;
-      player.el.style.opacity = '0.4';
-      if (flashTimeout) clearTimeout(flashTimeout);
-      flashTimeout = setT(() => {
-        player.el.style.opacity = '1';
-        flashTimeout = null;
-      }, 200);
-    };
-
-    // Player ↔ Enemies
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      if (aabb(player, e) && player.alive) {
-        e.removeSelf();
-        lives--;
-        updateHearts();
-        if (lives <= 0) {
-          createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
-          killPlayer();
-          gameOver();
-          return;
-        } else {
-          hitFlash();
-        }
-      }
-    }
-
-    // PlayerBullets ↔ Enemies
-    for (let i = enemies.length - 1; i >= 0; i--) {
-      const e = enemies[i];
-      for (let j = playerBullets.length - 1; j >= 0; j--) {
-        const b = playerBullets[j];
-        if (aabb(b, e)) {
-          createExplosion(e.x + e.w / 2, e.y + e.h / 2, scaleValue(64));
-          e.removeSelf();
+      for (let i = playerBullets.length - 1; i >= 0; i--) {
+        const b = playerBullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
           b.el.remove();
-          playerBullets.splice(j, 1);
-          score += 10;
-          scoreEl.textContent = `Score: ${score}`;
-          playEnemyDeathSound();
-          break;
+          playerBullets.splice(i, 1);
         }
       }
-    }
 
-    // EnemyBullets ↔ Player
-    for (let i = enemyBullets.length - 1; i >= 0; i--) {
-      const b = enemyBullets[i];
-      if (player.alive && aabb(b, player)) {
-        b.el.remove();
-        enemyBullets.splice(i, 1);
-        lives--;
-        updateHearts();
-        if (lives <= 0) {
-          createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100);
-          killPlayer();
-          gameOver();
-          return;
-        } else {
-          hitFlash();
+      for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const b = enemyBullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
+          b.el.remove();
+          enemyBullets.splice(i, 1);
         }
       }
+
+      // ----- COLLISIONS -----
+      const hitFlash = () => {
+        if (!player.alive) return;
+        player.el.style.opacity = '0.4';
+        if (flashTimeout) clearTimeout(flashTimeout);
+        flashTimeout = setT(() => {
+          player.el.style.opacity = '1';
+          flashTimeout = null;
+        }, 200);
+      };
+
+      // Player ↔ Enemies
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (aabb(player, e) && player.alive) {
+          e.removeSelf();
+          lives--;
+          updateHearts();
+          if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
+          else hitFlash();
+        }
+      }
+
+      // PlayerBullets ↔ Enemies
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        for (let j = playerBullets.length - 1; j >= 0; j--) {
+          const b = playerBullets[j];
+          if (aabb(b, e)) {
+            createExplosion(e.x + e.w / 2, e.y + e.h / 2, scaleValue(64));
+            e.removeSelf();
+            b.el.remove();
+            playerBullets.splice(j, 1);
+            score += 10;
+            scoreEl.textContent = `Score: ${score}`;
+            playEnemyDeathSound();
+            break;
+          }
+        }
+      }
+
+      // EnemyBullets ↔ Player
+      for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const b = enemyBullets[i];
+        if (player.alive && aabb(b, player)) {
+          b.el.remove();
+          enemyBullets.splice(i, 1);
+          lives--;
+          updateHearts();
+          if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
+          else hitFlash();
+        }
+      }
+
+      accumulatedTime -= frameDuration;
     }
 
-    // Render via transforms
+    // ----- RENDER -----
     player.render();
     for (const e of enemies) e.render();
     for (const b of playerBullets) {
@@ -686,10 +682,11 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     }
 
-    // FPS
+    // ----- FPS DISPLAY -----
     const smoothed = fps.tick();
     fpsEl.textContent = `FPS: ${smoothed.toFixed(0)}`;
   }
+
 
   // ======= COUNTDOWN =======
   function startCountdown() {
@@ -724,7 +721,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   }
 
   // ======= START GAME ON FIRST INPUT =======
-  const firstKeys = new Set(['w','a','s','d',' ','shift','arrowleft','arrowright','arrowup','arrowdown']);
+  const firstKeys = new Set(['w', 'a', 's', 'd', ' ', 'shift', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown']);
   const onFirstKey = (e) => {
     const k = e.key?.toLowerCase?.();
     if (!gameStarted && firstKeys.has(k)) {
@@ -795,7 +792,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     timers = [];
 
     listeners.forEach(({ target, type, fn, opts }) => {
-      try { target.removeEventListener(type, fn, opts); } catch {}
+      try { target.removeEventListener(type, fn, opts); } catch { }
     });
     listeners.length = 0;
 
@@ -807,13 +804,13 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     pauseMatchTimer();
 
     // Remove DOM
-    try { root.replaceChildren(); } catch {}
-    try { topBar.remove(); } catch {}
+    try { root.replaceChildren(); } catch { }
+    try { topBar.remove(); } catch { }
 
     // Remove entities safely
-    enemies.splice(0).forEach(e => { try { e.el.remove(); } catch {} });
-    playerBullets.splice(0).forEach(b => { try { b.el.remove(); } catch {} });
-    enemyBullets.splice(0).forEach(b => { try { b.el.remove(); } catch {} });
+    enemies.splice(0).forEach(e => { try { e.el.remove(); } catch { } });
+    playerBullets.splice(0).forEach(b => { try { b.el.remove(); } catch { } });
+    enemyBullets.splice(0).forEach(b => { try { b.el.remove(); } catch { } });
   }
 
   return { teardown };

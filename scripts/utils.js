@@ -81,3 +81,7 @@ export function clamp(v, min, max) {
 export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
+
+export function getFpsCap() {
+  return parseInt(localStorage.getItem('fpsCap')) || 60;
+}

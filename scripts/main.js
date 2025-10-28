@@ -9,17 +9,17 @@ import { createMainMenu } from './mainMenu.js';
   let gameCtl = null;
   let gameLoaded = false;
 
-function destroyGameIfAny() {
-  try { gameCtl?.teardown?.(); } catch {}
-  gameCtl = null;
-  gameLoaded = false;
-  document.getElementById('gameArea')?.replaceChildren();
-}
+  function destroyGameIfAny() {
+    try { gameCtl?.teardown?.(); } catch { }
+    gameCtl = null;
+    gameLoaded = false;
+    document.getElementById('gameArea')?.replaceChildren();
+  }
 
-async function hardRestart() {
-  destroyGameIfAny();
-  await startGame();
-}
+  async function hardRestart() {
+    destroyGameIfAny();
+    await startGame();
+  }
 
 
   function renderOverlay() {
@@ -46,152 +46,159 @@ async function hardRestart() {
   window.cosmo = Object.assign(window.cosmo || {}, api);
 
   // wire overlay buttons if present
-window.addEventListener('DOMContentLoaded', () => {
-  const resumeBtn  = document.getElementById('resumeBtn');
-  const restartBtn = document.getElementById('restartBtn');
-  const menuBtn    = document.getElementById('menuBtn');
+  window.addEventListener('DOMContentLoaded', () => {
+    const resumeBtn = document.getElementById('resumeBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const menuBtn = document.getElementById('menuBtn');
 
-  // ✅ Continue: just unpause
-  resumeBtn?.addEventListener('click', () => api.setPaused(false));
+    // ✅ Continue: just unpause
+    resumeBtn?.addEventListener('click', () => api.setPaused(false));
 
-  // ✅ Restart: cleanly restart a fresh game instance
-  restartBtn?.addEventListener('click', async () => {
-    try {
-      api.setPaused(false);
-      await hardRestart();
-    } catch (err) {
-      console.error('[restart] failed; reloading:', err);
-      location.reload();
-    }
+    // ✅ Restart: cleanly restart a fresh game instance
+    restartBtn?.addEventListener('click', async () => {
+      try {
+        api.setPaused(false);
+        await hardRestart();
+      } catch (err) {
+        console.error('[restart] failed; reloading:', err);
+        location.reload();
+      }
+    });
+
+    // ✅ Main Menu: stop the game and show menu
+    menuBtn?.addEventListener('click', async () => {
+      try {
+        api.setPaused(true);
+        window.dispatchEvent(new CustomEvent('game:terminate'));
+        destroyGameIfAny();
+        document.getElementById('pauseOverlay')?.removeAttribute('data-show');
+        showMenu();
+      } catch (err) {
+        console.error('[menu] failed; reloading:', err);
+        location.reload();
+      }
+    });
   });
 
-  // ✅ Main Menu: stop the game and show menu
-  menuBtn?.addEventListener('click', async () => {
+
+  // ------------------------------
+  // Menu helpers
+  // ------------------------------
+  function menuVisible() {
+    const el = document.getElementById('mainMenu');
+    return !!el && el.style.display !== 'none';
+  }
+  function showMenu() {
+    const mm = document.getElementById('mainMenu');
+    const bg = document.getElementById('menuBg');
+    if (mm) mm.style.display = 'grid';
+    if (bg) bg.style.display = 'block';
+  }
+  function hideMenu() {
+    const mm = document.getElementById('mainMenu');
+    const bg = document.getElementById('menuBg');
+    if (mm) mm.style.display = 'none';
+    if (bg) bg.style.display = 'none';
+  }
+
+  // ------------------------------
+  // Optional submenus (hooks)
+  // ------------------------------
+  async function openOptions() {
     try {
-      api.setPaused(true);
-      window.dispatchEvent(new CustomEvent('game:terminate'));
-      destroyGameIfAny();
-      document.getElementById('pauseOverlay')?.removeAttribute('data-show');
+      // Dynamically import the optionsMenu module
+      const mod = await import('./optionsMenu.js');
+      hideMenu(); // hide main menu while options are open
+
+      // Create the options menu and provide a callback when it closes
+      mod.createOptionsMenu(() => {
+        location.reload();
+        // showMenu(); // show main menu again after closing options
+      });
+
+    } catch (err) {
+      console.error('[main] Failed to open Options menu:', err);
+    }
+  }
+  async function openPlayerSelect() {
+    try {
+      const mod = await import('./playerSelect.js');
+      hideMenu()
+      mod.createPlayerSelectMenu(
+        (selected) => { console.log('[main] Selected:', selected); },
+        () => { location.reload() }
+      );
+      console.log('[main] Player Select menu hook not implemented.');
+    } catch (err) {
+      showMenu()
+      console.error('[main] Failed to open Player Select menu:', err);
+    }
+  }
+
+  // ------------------------------
+  // Game loading
+  // ------------------------------
+
+  async function startGame() {
+    hideMenu();
+    try {
+      destroyGameIfAny(); // always clear before new start
+
+      const { createGame } = await import('./game.js');
+      const root = document.getElementById('gameArea');
+      gameCtl = createGame({ root }); // fresh new instance
+
+      gameLoaded = true;
+      window.cosmo.setPaused(false);
+    } catch (err) {
+      console.error('[main] Failed to start game.js:', err);
       showMenu();
-    } catch (err) {
-      console.error('[menu] failed; reloading:', err);
-      location.reload();
+    }
+  }
+
+
+  // ------------------------------
+  // Build retro menu on load
+  // ------------------------------
+  try {
+    const menuEl = createMainMenu(startGame, openOptions, openPlayerSelect);
+    if (!menuEl) {
+      console.error('[main] createMainMenu() returned nothing — check export/import.');
+    } else {
+      showMenu();
+      console.log('[main] Retro main menu created.');
+    }
+  } catch (err) {
+    console.error('[main] Failed to create main menu:', err);
+    showMenu();
+  }
+
+  // ------------------------------
+  // Keyboard: Enter starts if menu visible; ESC toggles pause if game loaded
+  // ------------------------------
+  window.addEventListener('keydown', (e) => {
+    // // ENTER to start from menu (optional convenience)
+    // if (e.key === 'Enter' && menuVisible()) {
+    //   // Do not block ESC anywhere
+    //   e.preventDefault();
+    //   startGame();
+    //   return;
+    // }
+
+    // ESC to toggle pause only when game is running and menu is hidden
+    if (e.key === 'Escape') {
+      if (gameLoaded && !menuVisible()) {
+        // We do not preventDefault here — just toggle pause state
+        window.cosmo.toggle();
+      }
     }
   });
-});
 
-
-// ------------------------------
-// Menu helpers
-// ------------------------------
-function menuVisible() {
-  const el = document.getElementById('mainMenu');
-  return !!el && el.style.display !== 'none';
-}
-function showMenu() {
-  const mm = document.getElementById('mainMenu');
-  const bg = document.getElementById('menuBg');
-  if (mm) mm.style.display = 'grid';
-  if (bg) bg.style.display = 'block';
-}
-function hideMenu() {
-  const mm = document.getElementById('mainMenu');
-  const bg = document.getElementById('menuBg');
-  if (mm) mm.style.display = 'none';
-  if (bg) bg.style.display = 'none';
-}
-
-// ------------------------------
-// Optional submenus (hooks)
-// ------------------------------
-async function openOptions() {
-  try {
-    // const mod = await import('./optionsMenu.js');
-    // mod.createOptionsMenu(() => showMenu());
-    console.log('[main] Options menu hook not implemented.');
-  } catch (err) {
-    console.error('[main] Failed to open Options menu:', err);
-  }
-}
-async function openPlayerSelect() {
-  try {
-    const mod = await import('./playerSelect.js');
-    hideMenu()
-    mod.createPlayerSelectMenu(
-      (selected) => { console.log('[main] Selected:', selected); },
-      () => { location.reload() }
-    );
-    console.log('[main] Player Select menu hook not implemented.');
-  } catch (err) {
-    showMenu()
-    console.error('[main] Failed to open Player Select menu:', err);
-  }
-}
-
-// ------------------------------
-// Game loading
-// ------------------------------
-
-async function startGame() {
-  hideMenu();
-  try {
-    destroyGameIfAny(); // always clear before new start
-
-    const { createGame } = await import('./game.js');
-    const root = document.getElementById('gameArea');
-    gameCtl = createGame({ root }); // fresh new instance
-
-    gameLoaded = true;
-    window.cosmo.setPaused(false);
-  } catch (err) {
-    console.error('[main] Failed to start game.js:', err);
-    showMenu();
-  }
-}
-
-
-// ------------------------------
-// Build retro menu on load
-// ------------------------------
-try {
-  const menuEl = createMainMenu(startGame, openOptions, openPlayerSelect);
-  if (!menuEl) {
-    console.error('[main] createMainMenu() returned nothing — check export/import.');
-  } else {
-    showMenu();
-    console.log('[main] Retro main menu created.');
-  }
-} catch (err) {
-  console.error('[main] Failed to create main menu:', err);
-  showMenu();
-}
-
-// ------------------------------
-// Keyboard: Enter starts if menu visible; ESC toggles pause if game loaded
-// ------------------------------
-window.addEventListener('keydown', (e) => {
-  // // ENTER to start from menu (optional convenience)
-  // if (e.key === 'Enter' && menuVisible()) {
-  //   // Do not block ESC anywhere
-  //   e.preventDefault();
-  //   startGame();
-  //   return;
-  // }
-
-  // ESC to toggle pause only when game is running and menu is hidden
-  if (e.key === 'Escape') {
-    if (gameLoaded && !menuVisible()) {
-      // We do not preventDefault here — just toggle pause state
-      window.cosmo.toggle();
-    }
-  }
-});
-
-// ------------------------------
-// Sanity check for script path
-// ------------------------------
-(function pathCheck() {
-  const ok = document.querySelector('script[type="module"][src="./scripts/main.js"]');
-  if (!ok) console.warn('[main] index.html should load ./scripts/main.js with a relative path.');
+  // ------------------------------
+  // Sanity check for script path
+  // ------------------------------
+  (function pathCheck() {
+    const ok = document.querySelector('script[type="module"][src="./scripts/main.js"]');
+    if (!ok) console.warn('[main] index.html should load ./scripts/main.js with a relative path.');
   })();
 })();
