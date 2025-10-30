@@ -2,6 +2,7 @@
 import { enemyTypes, waves, explosionImg } from './models.js';
 import { setTransform, aabb, createFpsMeter } from './utils.js'; // ← no debounce import
 import { setupInput, isLeft, isRight, isUp, isDown, isFire, isBoost } from './input.js';
+import { playSound, pauseAllSounds, resumeAllSounds, playEnemyShootRateLimited, stopBGM } from './audio.js';
 
 // ======= Small local debounce (avoids import crash) =======
 function debounce(fn, wait = 150) {
@@ -10,59 +11,6 @@ function debounce(fn, wait = 150) {
     clearTimeout(t);
     t = setTimeout(() => fn(...args), wait);
   };
-}
-
-const SOUND_PATHS = {
-  enemyDeath: '/assets/entities/effects/explosion_sound.mp3',
-  playerShoot: '/assets/entities/effects/laser_sound.mp3',
-  playerDash: '/assets/entities/effects/dash_sound2.mp3',
-  playerHit: '/assets/entities/effects/hit_sound.mp3',
-  gameOver: '/assets/entities/effects/GameOver_sound.mp3',
-  victory: '/assets/entities/effects/victory_sound.mp3',
-  enemyShoot: '/assets/entities/effects/enemyLaser_sound.mp3',
-  numberTick1: '/assets/entities/effects/race1_sound.mp3',
-  numberTick2: '/assets/entities/effects/race2_sound.mp3',
-
-  // Add all other sounds here...
-};
-
-// This object will store the pre-loaded Audio objects
-const loadedSounds = {};
-
-// Function to load all sounds when the game starts
-function loadAllSounds() {
-  for (const name in SOUND_PATHS) {
-    if (SOUND_PATHS.hasOwnProperty(name)) {
-      const audio = new Audio(SOUND_PATHS[name]);
-      audio.load(); // Request the browser to load the file
-      loadedSounds[name] = audio;
-    }
-  }
-}
-
-// Call this once when your game starts, before the 'animate' loop
-loadAllSounds();
-
-function playSound(name, volume = 0.5) {
-  const audio = loadedSounds[name];
-
-  if (!audio) {
-    console.warn(`Sound '${name}' not found or not loaded.`);
-    return;
-  }
-
-  // 1. Clone: Create a new instance so that rapid fire/multiple events don't
-  //    interrupt a currently playing sound.
-  const soundClone = audio.cloneNode();
-
-  // 2. Adjust Volume (or use the default 0.5)
-  soundClone.volume = volume;
-
-  // 3. Play: Use .catch() to handle potential Autoplay Policy errors
-  soundClone.play().catch(e => {
-    // This usually happens before a user interacts with the page
-    // console.error(`Error playing sound '${name}':`, e);
-  });
 }
 
 // ======= INIT INPUT =======
@@ -242,6 +190,7 @@ function gameOver(win = false) {
   gamePaused = true;
   pauseMatchTimer();
   clearWaveTimer();
+  stopBGM();
 
   const endScreen = document.createElement('img');
   endScreen.src = win ? './assets/elements/stay-hard.jpg' : './assets/elements/gameover.png';
@@ -253,10 +202,10 @@ function gameOver(win = false) {
   endScreen.style.height = 'auto';
   endScreen.style.zIndex = '20';
   gameArea.appendChild(endScreen);
-  
+
   if (!win) {
     playSound('gameOver', 0.3)
-  } else if (win){
+  } else if (win) {
     playSound('victory', 0.6)
   }
   function restartListener(e) {
@@ -513,7 +462,9 @@ function createEnemyBullet(originX, originY, angleRad) {
 
   el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
   enemyBullets.push(b);
-  playSound('enemyShoot', 0.1);
+
+  playEnemyShootRateLimited(0.1);
+
   return b;
 }
 
@@ -584,10 +535,12 @@ window.addEventListener('game:pause', (e) => {
   if (paused) {
     pauseMatchTimer();
     pauseWaveTimer();
+    pauseAllSounds();
   } else {
     if (!gamePaused) {
       resumeMatchTimer();
       resumeWaveTimer();
+      resumeAllSounds();
     }
   }
 });
@@ -738,6 +691,7 @@ function startCountdown() {
       countdownEl.style.transition = 'opacity 0.8s';
       countdownEl.style.opacity = '0';
       playSound('numberTick2', 0.3)
+      playSound('bgmMain', 0.1, true);
       setTimeout(() => {
         countdownEl.style.display = 'none';
         player.x = window.innerWidth / 2 - player.w / 2;
