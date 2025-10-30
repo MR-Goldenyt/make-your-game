@@ -1,6 +1,6 @@
 // scripts/game.js
 import { enemyTypes, waves, explosionImg } from './models.js';
-import { setTransform, aabb, createFpsMeter, getFpsCap } from './utils.js'; // ← no debounce import
+import { setTransform, aabb, createFpsCounter, getFpsCap } from './utils.js'; // ← no debounce import
 import { setupInput, isLeft, isRight, isUp, isDown, isFire, isBoost } from './input.js';
 
 // ======= Small local debounce (avoids import crash) =======
@@ -143,7 +143,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   fpsEl.textContent = 'FPS: 0';
   topBar.appendChild(fpsEl);
 
-  const fps = createFpsMeter(500);
+  const fps = createFpsCounter({
+    windowMs: 1000,
+    updateMs: 250,
+    snapTo: [60, 75, 120, 144, 165],
+    snapTolerance: 1,
+  });
 
   // SIZING HELPERS
   function resizeTopBar() {
@@ -716,8 +721,11 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
     // ----- FPS DISPLAY -----
     // we tick fps when we render (so displayed FPS corresponds to actual renders)
-    const smoothed = fps.tick();
-    fpsEl.textContent = `FPS: ${smoothed.toFixed(0)}`;
+    fps.frame(now, {
+      onLabel: (val) => {
+        fpsEl.textContent = `FPS: ${val}`;
+      },
+    });
   }
 
   // ======= COUNTDOWN =======
