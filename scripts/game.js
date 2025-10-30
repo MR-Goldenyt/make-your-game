@@ -437,6 +437,10 @@ function createPlayerBullet(originX, originY, angleRad, rotDeg) {
   return b;
 }
 
+// Rate-limiting for enemy shooting sound (shared state for rate limiting)
+let lastEnemyShootSoundTime = 0;
+const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50; // in milliseconds
+
 function createEnemyBullet(originX, originY, angleRad) {
   const bw = scaleValue(12), bh = scaleValue(12);
   const speed = scaleValue(5);
@@ -463,7 +467,11 @@ function createEnemyBullet(originX, originY, angleRad) {
   el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
   enemyBullets.push(b);
 
-  playEnemyShootRateLimited(0.1);
+  const now = performance.now();
+  if (now - lastEnemyShootSoundTime > ENEMY_SHOOT_SOUND_RATE_LIMIT) {
+    playSound('enemyShoot', 0.1);
+    lastEnemyShootSoundTime = now;
+  }
 
   return b;
 }

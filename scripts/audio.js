@@ -1,7 +1,7 @@
 const SOUND_PATHS = {
     enemyDeath: '/assets/entities/effects/explosion_sound.mp3',
     playerShoot: '/assets/entities/effects/laser_sound.mp3',
-    playerDash: '/assets/entities/effects/dash_sound2.mp3',
+    playerDash: '/assets/entities/effects/dash_sound.mp3',
     playerHit: '/assets/entities/effects/hit_sound.mp3',
     gameOver: '/assets/entities/effects/GameOver_sound.mp3',
     victory: '/assets/entities/effects/victory_sound.mp3',
