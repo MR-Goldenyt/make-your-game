@@ -561,7 +561,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         scheduleNextWave(5000);
       } else {
         allWavesSpawned = true;
-        clearWaveTimer(); 
+        clearWaveTimer();
       }
     }, delayMs);
   }
@@ -623,10 +623,24 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     rafId = requestAnimationFrame(animate);
 
     const overlayPaused = window.cosmo?.isPaused?.() === true;
-    if (overlayPaused || gamePaused) { lastFrameTime = performance.now(); return; }
+    const delta = now - lastFrameTime;
+
+    if (overlayPaused) {
+      lastFrameTime = now;
+      return;
+    }
+
+    if (gamePaused) {
+      if (countdownLastTick !== 0 && countdownStep < 4) {
+        // If countdown is active, update it
+        updateCountdown(now, delta);
+      }
+      // Whether countdown ran or not, we skip the main game simulation
+      lastFrameTime = now;
+      return;
+    }
 
     // accumulate time since last RAF
-    const delta = now - lastFrameTime;
     lastFrameTime = now;
     accumulatedTime += delta;
 
@@ -773,35 +787,73 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   }
 
   // ======= COUNTDOWN =======
+
+  let countdownStep = 0;
+  let countdownRemainingMs = 1000;
+  let countdownLastTick = 0;
+
   function startCountdown() {
-    const colors = ['red', 'yellow', 'green', 'white'];
-    let step = 0;
+    // Only run if not already started
+    if (countdownLastTick !== 0) return;
+
+    // Reset state for the start
+    countdownStep = 0;
+    countdownRemainingMs = 1000;
     countdownEl.style.opacity = '1';
 
-    function nextStep() {
-      if (step < 3) {
-        countdownEl.textContent = (3 - step).toString();
-        countdownEl.style.color = colors[step++];
-        setT(nextStep, 1000);
-      } else {
+    const colors = ['red', 'yellow', 'green', 'white'];
+    countdownEl.textContent = (3 - countdownStep).toString();
+    countdownEl.style.color = colors[countdownStep];
+
+    // Set the first tick time to kick off the rAF logic
+    countdownLastTick = performance.now();
+  }
+
+  function updateCountdown(now, delta) {
+    if (countdownStep >= 4) return; // Already finished
+
+    // Use delta time to make the countdown smooth and pause-aware
+    countdownRemainingMs -= delta;
+
+    if (countdownRemainingMs <= 0) {
+      countdownStep++;
+
+      const colors = ['red', 'yellow', 'green', 'white'];
+
+      if (countdownStep < 3) {
+        // COUNTDOWN: 3, 2, 1
+        countdownEl.textContent = (3 - countdownStep).toString();
+        countdownEl.style.color = colors[countdownStep];
+        countdownRemainingMs = 1000; // Reset for the next 1 second interval
+      } else if (countdownStep === 3) {
+        // GO! (Duration: 800ms fade)
         countdownEl.textContent = 'GO!';
         countdownEl.style.color = colors[3];
         countdownEl.style.transition = 'opacity 0.8s';
         countdownEl.style.opacity = '0';
-        setT(() => {
-          countdownEl.style.display = 'none';
-          player.x = window.innerWidth / 2 - player.w / 2;
-          player.y = window.innerHeight - scaleValue(120);
-          player.el.style.display = 'block';
-          player.noPowerEl.style.display = 'block';
-          player.alive = true;
-          gamePaused = false;
-          resumeMatchTimer();
-          scheduleNextWave(5000);
-        }, 800);
+        countdownRemainingMs = 800; // Duration of the 'GO!' fade
+      } else if (countdownStep === 4) {
+        // START GAME (After GO! fade is complete)
+
+        // Clean up countdown element
+        countdownEl.style.display = 'none';
+
+        // Reset player position and display
+        player.x = window.innerWidth / 2 - player.w / 2;
+        player.y = window.innerHeight - scaleValue(120);
+        player.el.style.display = 'block';
+        player.noPowerEl.style.display = 'block';
+        player.alive = true;
+
+        // START THE GAME!
+        gamePaused = false;
+        resumeMatchTimer();
+        scheduleNextWave(5000);
+
+        // Signal that the countdown is finished
+        countdownLastTick = 0;
       }
     }
-    nextStep();
   }
 
   // ======= START GAME ON FIRST INPUT =======
