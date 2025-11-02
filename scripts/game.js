@@ -61,6 +61,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   let gameScale = 1.5;
 
   let flashTimeout = null;
+  let allWavesSpawned = false;
 
   const enemies = [];
   const playerBullets = [];
@@ -555,9 +556,13 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     waveRemainingMs = delayMs;
     waveScheduledAt = performance.now() + delayMs;
     waveTimeoutId = setT(() => {
-      if (currentWave >= waves.length) { gameOver(true); return; }
-      spawnWave(currentWave++);
-      scheduleNextWave(5000);
+      if (currentWave < waves.length) {
+        spawnWave(currentWave++);
+        scheduleNextWave(5000);
+      } else {
+        allWavesSpawned = true;
+        clearWaveTimer(); 
+      }
     }, delayMs);
   }
 
@@ -738,6 +743,11 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
           if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
           else hitFlash();
         }
+      }
+
+      if (allWavesSpawned && enemies.length === 0) {
+        gameOver(true);
+        return;
       }
 
       accumulatedTime -= frameDuration;
