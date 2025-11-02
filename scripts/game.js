@@ -327,7 +327,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     shoot() {
       if (this.shootCooldown || !this.alive) return;
       this.shootCooldown = true;
-      setT(() => this.shootCooldown = false, 300);
+      setT(() => this.shootCooldown = false, 100);
 
       const centerX = this.x + this.w / 2;
       const centerY = this.y + this.h / 2;
@@ -398,6 +398,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       vx: 0, vy: 0, rot: 0,
       zigzagCounter: 0,
       lastShot: 0,
+      wrapCounter: 0,
       // NOTE: update accepts (nowMs, scale) where scale is multiplier vs 60fps baseline
       update(nowMs, scale = 1) {
         switch (this.type.behavior) {
@@ -450,6 +451,34 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         this.el.remove();
         const idx = enemies.indexOf(this);
         if (idx >= 0) enemies.splice(idx, 1);
+      },
+      wrap() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        let wrapped = false;
+
+        // X-axis wrap
+        if (this.x > w) {
+          this.x = -this.w;
+          wrapped = true;
+        } else if (this.x + this.w < 0) {
+          this.x = w;
+          wrapped = true;
+        }
+
+        // Y-axis wrap
+        if (this.y > h) {
+          this.y = -this.h;
+          wrapped = true;
+        } else if (this.y + this.h < 0) {
+          this.y = h;
+          wrapped = true;
+        }
+
+        // Only count a wrap if a boundary was actually crossed
+        if (wrapped) {
+          this.wrapCounter++;
+        }
       }
     };
 
@@ -521,14 +550,14 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   }
 
-  function scheduleNextWave(delayMs = 15000) {
+  function scheduleNextWave(delayMs = 5000) {
     clearWaveTimer();
     waveRemainingMs = delayMs;
     waveScheduledAt = performance.now() + delayMs;
     waveTimeoutId = setT(() => {
       if (currentWave >= waves.length) { gameOver(true); return; }
       spawnWave(currentWave++);
-      scheduleNextWave(15000);
+      scheduleNextWave(5000);
     }, delayMs);
   }
 
@@ -625,10 +654,15 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       player.update(frameScale);
 
       // enemies: pass now and scale
+      const MAX_WRAPS = 5; // Define the limit
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         e.update(now, frameScale);
-        if (e.isOutOfBounds()) { e.removeSelf(); continue; }
+        e.wrap();
+        if (e.wrapCounter >= MAX_WRAPS) {
+          e.removeSelf();
+          continue;
+        }
       }
 
       // bullets: apply scaled movement
@@ -753,7 +787,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
           player.alive = true;
           gamePaused = false;
           resumeMatchTimer();
-          scheduleNextWave(15000);
+          scheduleNextWave(5000);
         }, 800);
       }
     }
