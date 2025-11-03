@@ -1,0 +1,64 @@
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="50" height="50">
+	<style>
+		.s0 { fill: #ffffff } 
+		.s1 { fill: #5eb1ff } 
+		.s2 { fill: #2853e0 } 
+	</style>
+	<g id="Shot">
+		<path fill-rule="evenodd" class="s0" d="m18.15 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m26.88 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m18.15 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m26.88 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m18.15 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m26.88 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m18.15 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 0.8h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m26.88 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m18.15 0.8h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m26.88 0.8h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m31.24 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m31.24 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m35.61 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m39.97 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m13.79 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m13.79 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m9.42 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m35.61 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m9.42 5.16h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m31.24 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m35.61 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m13.79 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m31.24 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m13.79 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m9.42 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m35.61 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m9.42 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m5.06 13.89h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m39.97 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m5.06 9.52h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m39.97 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m5.06 18.25h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m39.97 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m5.06 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m13.79 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m18.15 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m26.88 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m31.24 22.62h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m26.88 26.98h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 26.98h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m18.15 26.98h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m18.15 31.34h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s0" d="m22.52 31.34h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m26.88 31.34h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m26.88 35.71h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m22.52 35.71h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m18.15 35.71h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s1" d="m22.52 40.07h4.36v4.36h-4.36z"/>
+		<path fill-rule="evenodd" class="s2" d="m22.52 44.43h4.36v4.36h-4.36z"/>
+	</g>
+</svg>

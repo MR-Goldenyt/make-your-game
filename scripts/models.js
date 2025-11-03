@@ -1,8 +1,8 @@
 export const playerModels = [
     {
-        name: "Super Nova",
-        poweredImg: '/assets/entities/player_models/super_nova/power.svg',
-        noPowerImg: '/assets/entities/player_models/super_nova/nopower.svg',
+        name: "Nova",
+        poweredImg: '/assets/entities/player_models/nova/power.svg',
+        noPowerImg: '/assets/entities/player_models/nova/nopower.svg',
         projectile: '/assets/entities/projectiles/laser.svg'
     },
     {
@@ -10,6 +10,12 @@ export const playerModels = [
         poweredImg: '/assets/entities/player_models/blaze/power.png',
         noPowerImg: '/assets/entities/player_models/blaze/nopower.png',
         projectile: '/assets/entities/projectiles/pellet.png'
+    },
+    {
+        name: "Blink",
+        poweredImg: '/assets/entities/player_models/blink/power.svg',
+        noPowerImg: '/assets/entities/player_models/blink/nopower.svg',
+        projectile: '/assets/entities/projectiles/blink_laser.svg'
     }
 ];
 
@@ -61,7 +67,7 @@ export const enemyTypes = [
 export const explosionImg = '/assets/entities/effects/explosion.gif'
 
 export const waves = [
-    { enemyCount: 20, types: ['basic', 'fast'], speedMultiplier: 1.1 },
+    { enemyCount: 10, types: ['basic', 'fast'], speedMultiplier: 1.1 },
     { enemyCount: 12, types: ['basic', 'fast', 'zigzag'], speedMultiplier: 1.2 },
     { enemyCount: 11, types: ['basic', 'fast', 'zigzag', 'shooter'], speedMultiplier: 1.4 },
     { enemyCount: 10, types: ['basic', 'fast', 'shooter', 'zigzag', 'chaser'], speedMultiplier: 1.4 },

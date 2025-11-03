@@ -1,5 +1,5 @@
 // scripts/game.js
-import { enemyTypes, waves, explosionImg } from './models.js';
+import { playerModels, enemyTypes, waves, explosionImg } from './models.js';
 import { setTransform, aabb, createFpsCounter, getFpsCap } from './utils.js'; // ← no debounce import
 import { setupInput, isLeft, isRight, isUp, isDown, isFire, isBoost } from './input.js';
 
@@ -49,7 +49,6 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   // ─────────────────────────────────────────────────────────
   let lastWidth = window.innerWidth;
   let lastHeight = window.innerHeight;
-  let imageProjectile = "./assets/entities/projectiles/laser.svg";
 
   let gamePaused = true;     // internal pause until countdown finishes
   let gameStarted = false;
@@ -250,7 +249,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
   // ======= PLAYER =======
   class Player {
-    constructor(imagePowered, imageNoPower) {
+    constructor(imagePowered, imageNoPower, imageProjectile) {
       this.w = scaleValue(50);
       this.h = scaleValue(50);
       this.x = window.innerWidth / 2 - this.w / 2;
@@ -265,6 +264,8 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       this.dashPower = scaleValue(15);
       this.dashDuration = 150;
       this.dashCooldownTime = 1500;
+
+      this.projectileImage = imageProjectile;
 
       this.noPowerEl = document.createElement('img');
       this.noPowerEl.src = imageNoPower;
@@ -334,7 +335,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       const centerY = this.y + this.h / 2;
       const angleRad = (this.rot - 90) * Math.PI / 180;
 
-      createPlayerBullet(centerX, centerY, angleRad, this.rot);
+      createPlayerBullet(centerX, centerY, angleRad, this.rot, this.projectileImage);
     }
 
     // NOTE: accepts scale (multiplier compared to 60fps baseline)
@@ -363,10 +364,10 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   }
 
   // ======= ENTITIES ARRAYS / PLAYER INSTANCE =======
-  const player = new Player(
-    './assets/entities/player_models/super_nova/power.svg',
-    './assets/entities/player_models/super_nova/nopower.svg'
-  );
+  const selectedName = localStorage.getItem('playerSelectedShip') || 'Nova';
+  const model = playerModels.find(m => m.name === selectedName);
+
+  const player = new Player(model.poweredImg, model.noPowerImg, model.projectile);
 
   // -------- Factories: numeric models from the start --------
   function createEnemy(type) {
@@ -487,12 +488,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     return enemy;
   }
 
-  function createPlayerBullet(originX, originY, angleRad, rotDeg) {
+  function createPlayerBullet(originX, originY, angleRad, rotDeg, projectileImage) {
     const bw = scaleValue(16), bh = scaleValue(16);
     const speed = scaleValue(10);
 
     const el = document.createElement('img');
-    el.src = imageProjectile;
+    el.src = projectileImage;
     el.className = 'bullet entity';
     el.style.position = 'absolute';
     el.style.width = `${bw}px`;
@@ -551,14 +552,14 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   }
 
-  function scheduleNextWave(delayMs = 5000) {
+  function scheduleNextWave(delayMs = 15000) {
     clearWaveTimer();
     waveRemainingMs = delayMs;
     waveScheduledAt = performance.now() + delayMs;
     waveTimeoutId = setT(() => {
       if (currentWave < waves.length) {
         spawnWave(currentWave++);
-        scheduleNextWave(5000);
+        scheduleNextWave(15000);
       } else {
         allWavesSpawned = true;
         clearWaveTimer();

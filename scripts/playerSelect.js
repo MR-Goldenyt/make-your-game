@@ -1,4 +1,5 @@
 const playerMenu_KEY = 'playerSelectLastFocus';
+const SELECTED_PLAYER_KEY = 'playerSelectedShip';
 
 export function createPlayerSelectMenu(onSelect, onBack) {
     const menuBg = document.getElementById('menuBg');
@@ -9,15 +10,17 @@ export function createPlayerSelectMenu(onSelect, onBack) {
 
     const wrapper = document.createElement('div');
     wrapper.id = 'playerSelectWrapper';
-    wrapper.style.position = 'fixed';
-    wrapper.style.inset = '0';
-    wrapper.style.zIndex = '3';
-    wrapper.style.display = 'grid';
-    wrapper.style.placeItems = 'center';
-    wrapper.style.padding = '24px';
-    wrapper.style.background = 'rgba(0,0,0,.45)';
-    wrapper.style.backdropFilter = 'blur(3px)';
-    wrapper.style.webkitBackdropFilter = 'blur(3px)';
+    Object.assign(wrapper.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '3',
+        display: 'grid',
+        placeItems: 'center',
+        padding: '24px',
+        background: 'rgba(0,0,0,.45)',
+        backdropFilter: 'blur(3px)',
+        webkitBackdropFilter: 'blur(3px)'
+    });
 
     const root = document.createElement('div');
     root.id = 'playerSelectMenu';
@@ -27,9 +30,9 @@ export function createPlayerSelectMenu(onSelect, onBack) {
       <div class="menu-inner">
         <h1 class="menu-title">PLAYER SELECT</h1>
         <div class="menu-buttons">
-          <button class="btn8 primary" id="btnCosmo" data-player="Cosmo">Cosmo</button>
-          <button class="btn8" id="btnNova" data-player="Nova">Nova</button>
-          <button class="btn8" id="btnZynx" data-player="Zynx">Zynx</button>
+          <button class="btn8 primary" id="btnNova" data-player="Nova">Nova</button>
+          <button class="btn8" id="btnBlaze" data-player="Blaze">Blaze</button>
+          <button class="btn8" id="btnBlink" data-player="Blink">Blink</button>
           <button class="btn8" id="btnBack">Back</button>
         </div>
         <div class="menu-panel" id="playerInfo">
@@ -42,72 +45,102 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     wrapper.appendChild(root);
     document.body.appendChild(wrapper);
 
-    const btnCosmo = root.querySelector('#btnCosmo');
     const btnNova = root.querySelector('#btnNova');
-    const btnZynx = root.querySelector('#btnZynx');
+    const btnBlaze = root.querySelector('#btnBlaze');
+    const btnBlink = root.querySelector('#btnBlink');
     const btnBack = root.querySelector('#btnBack');
     const info = root.querySelector('#playerInfo');
 
-    const playerButtons = [btnCosmo, btnNova, btnZynx]; // exclude Back for localStorage
-    const allButtons = [...playerButtons, btnBack];
+    const shipButtons = [btnNova, btnBlaze, btnBlink]; // Only ships track last focus
+    const allButtons = [...shipButtons, btnBack];
 
     const descriptions = {
-        Cosmo: 'Balanced ship for all-around performance.',
         Nova: 'Fast but lightly armored — perfect for skilled pilots.',
-        Zynx: 'Heavy cannon and thick armor, slower movement.'
+        Blaze: 'Balanced ship for all-around performance.',
+        Blink: 'Heavy cannon and thick armor, slower movement.'
     };
 
-    // Hover/focus updates
-    playerButtons.forEach(btn => {
-        btn.addEventListener('mouseenter', () => {
+    // --- Selection & asterisk ---
+    function updateAsterisk(selected) {
+        shipButtons.forEach(btn => {
             const name = btn.dataset.player;
-            info.innerHTML = `<h2>${name}</h2><p>${descriptions[name]}</p>`;
+            btn.textContent = name;
+            if (name === selected) btn.textContent = `* ${name}`;
         });
-        btn.addEventListener('focus', () => {
-            const name = btn.dataset.player;
-            info.innerHTML = `<h2>${name}</h2><p>${descriptions[name]}</p>`;
-        });
+    }
+
+    let selectedPlayer = localStorage.getItem(SELECTED_PLAYER_KEY) || shipButtons[0].dataset.player;
+    localStorage.setItem(SELECTED_PLAYER_KEY, selectedPlayer);
+    updateAsterisk(selectedPlayer);
+
+    // --- Hover/focus info panel ---
+    function updateInfo(btn) {
+        const name = btn.dataset.player;
+        info.innerHTML = `<h2>${name}</h2><p>${descriptions[name]}</p>`;
+        updateAsterisk(selectedPlayer);
+    }
+
+    shipButtons.forEach(btn => {
+        btn.addEventListener('mouseenter', () => updateInfo(btn));
+        btn.addEventListener('focus', () => updateInfo(btn));
     });
 
-    // Restore last focused player button
-    let lastFocusedIndex = parseInt(localStorage.getItem(playerMenu_KEY)) || 0;
+    // --- Handle selection for mouse & keyboard ---
+    function selectShip(btn) {
+        const name = btn.dataset.player;
+        selectedPlayer = name;
+        localStorage.setItem(SELECTED_PLAYER_KEY, name);
+        updateAsterisk(name);
 
-    // Click actions
-    playerButtons.forEach((btn, idx) => {
+        // Update last-focused index only for ship buttons
+        const idx = shipButtons.indexOf(btn);
+        if (idx !== -1) localStorage.setItem(playerMenu_KEY, idx);
+
+        // Apply focus after current stack to ensure it sticks
+        setTimeout(() => {
+            btn.focus();
+            updateInfo(btn);
+        }, 0);
+
+        onSelect?.(name);
+    }
+
+    shipButtons.forEach(btn => {
         btn.addEventListener('click', () => {
-            lastFocusedIndex = idx;
-            localStorage.setItem(playerMenu_KEY, lastFocusedIndex);
-            onSelect?.(btn.dataset.player);
-            wrapper.remove();
+            selectShip(btn)
         });
     });
 
+    // --- Back button ---
     btnBack.addEventListener('click', () => {
         wrapper.remove();
         onBack?.();
     });
 
-    // Keyboard navigation
-    let i = lastFocusedIndex;
+    // --- Keyboard navigation with Shift+Tab ---
+    let i = parseInt(localStorage.getItem(playerMenu_KEY)) || 0;
+
     function focusBtn(idx) {
-        i = (idx + allButtons.length) % allButtons.length;
-        allButtons[i].focus();
+        idx = (idx + allButtons.length) % allButtons.length;
+        allButtons[idx].focus();
+        return idx;
     }
 
     wrapper.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
+
         if (k === 'enter') {
             e.preventDefault();
-            allButtons[i].click();
-        } else if (k === 'arrowdown' || k === 'tab') {
+            document.activeElement.click(); // Will call selectShip for ships
+        } else if (k === 'arrowdown' || (k === 'tab' && !e.shiftKey)) {
             e.preventDefault();
-            focusBtn(i + 1);
-        } else if (k === 'arrowup') {
+            i = focusBtn(i + 1);
+        } else if (k === 'arrowup' || (k === 'tab' && e.shiftKey)) {
             e.preventDefault();
-            focusBtn(i - 1);
+            i = focusBtn(i - 1);
         }
     });
 
-    // Initial focus
-    setTimeout(() => focusBtn(lastFocusedIndex), 0);
+    // Initial focus on last-focused ship or default 0
+    setTimeout(() => focusBtn(i), 0);
 }
