@@ -67,16 +67,18 @@ import { createMainMenu } from './mainMenu.js';
 
     // ✅ Main Menu: stop the game and show menu
     menuBtn?.addEventListener('click', async () => {
-      try {
-        api.setPaused(true);
-        window.dispatchEvent(new CustomEvent('game:terminate'));
-        destroyGameIfAny();
-        document.getElementById('pauseOverlay')?.removeAttribute('data-show');
-        showMenu();
-      } catch (err) {
-        console.error('[menu] failed; reloading:', err);
-        location.reload();
-      }
+      // try {
+      //   api.setPaused(true);
+      //   window.dispatchEvent(new CustomEvent('game:terminate'));
+      //   destroyGameIfAny();
+      //   document.getElementById('pauseOverlay')?.removeAttribute('data-show');
+      //   showMenu();
+      // } catch (err) {
+      //   console.error('[menu] failed; reloading:', err);
+      //   location.reload();
+      // }
+
+      location.reload();
     });
   });
 
