@@ -2,6 +2,8 @@
 import { playerModels, enemyTypes, waves, explosionImg } from './models.js';
 import { setTransform, aabb, createFpsCounter, getFpsCap } from './utils.js'; // ← no debounce import
 import { setupInput, isLeft, isRight, isUp, isDown, isFire, isBoost } from './input.js';
+import { playSound, pauseAllSounds, resumeAllSounds, stopBGM } from './audio.js';
+
 
 // ======= Small local debounce (avoids import crash) =======
 function debounce(fn, wait = 150) {
@@ -29,17 +31,6 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   const setI = (fn, ms) => { const id = setInterval(fn, ms); timers.push({ kind: 'iv', id }); return id; };
 
   // ─────────────────────────────────────────────────────────
-  // Audio (instance-local)
-  // ─────────────────────────────────────────────────────────
-  const enemyDeathSound = new Audio('/assets/entities/effects/explosion_sound.mp3');
-  enemyDeathSound.load();
-  function playEnemyDeathSound() {
-    const soundClone = enemyDeathSound.cloneNode();
-    soundClone.volume = 0.5;
-    soundClone.play().catch(e => console.error("Error playing audio:", e));
-  }
-
-  // ─────────────────────────────────────────────────────────
   // Input bootstrap per instance
   // ─────────────────────────────────────────────────────────
   setupInput(); // Arrow↔WASD, prevent scroll on arrows/space
@@ -60,7 +51,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   let gameScale = 1.5;
 
   let flashTimeout = null;
-  
+
   let allWavesSpawned = false;
   let isSpawningNextWave = false;
   const WAVE_DELAY_MS = 2000;
@@ -221,6 +212,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   function gameOver(win = false) {
     gamePaused = true;
     pauseMatchTimer();
+    stopBGM();
 
     const endScreen = document.createElement('img');
     endScreen.src = win ? './assets/elements/stay-hard.jpg' : './assets/elements/gameover.png';
@@ -232,6 +224,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     endScreen.style.height = 'auto';
     endScreen.style.zIndex = '20';
     root.appendChild(endScreen);
+
+    if (!win) {
+      playSound('gameOver', 0.3)
+    } else if (win) {
+      playSound('victory', 0.6)
+    }
 
     // keep your space-to-reload behavior (optional; main handles restarts too)
     const restartListener = (e) => { if (e.key === ' ') location.reload(); };
@@ -312,6 +310,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       this.vx = Math.cos(angle) * this.dashPower;
       this.vy = Math.sin(angle) * this.dashPower;
       this.el.style.opacity = '0';
+      playSound('playerDash', 0.2);
 
       setT(() => { this.vx = 0; this.vy = 0; this.isDashing = false; }, this.dashDuration);
       setT(() => { this.dashCooldown = false; this.el.style.opacity = '1'; }, this.dashCooldownTime);
@@ -327,6 +326,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       const angleRad = (this.rot - 90) * Math.PI / 180;
 
       createPlayerBullet(centerX, centerY, angleRad, this.rot, this.projectileImage);
+      playSound('playerShoot', 0.2);
     }
 
     // NOTE: accepts scale (multiplier compared to 60fps baseline)
@@ -505,6 +505,10 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     return b;
   }
 
+  // Rate-limiting for enemy shooting sound (shared state for rate limiting)
+  let lastEnemyShootSoundTime = 0;
+  const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50;
+
   function createEnemyBullet(originX, originY, angleRad) {
     const bw = scaleValue(12), bh = scaleValue(12);
     const speed = scaleValue(5);
@@ -530,6 +534,13 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
     el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     enemyBullets.push(b);
+
+    const now = performance.now();
+    if (now - lastEnemyShootSoundTime > ENEMY_SHOOT_SOUND_RATE_LIMIT) {
+      playSound('enemyShoot', 0.1);
+      lastEnemyShootSoundTime = now;
+    }
+
     return b;
   }
 
@@ -571,10 +582,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     const paused = !!e.detail?.paused;
     if (paused) {
       pauseMatchTimer();
+      pauseAllSounds();
     } else {
       if (!gamePaused) {
         resumeMatchTimer();
       }
+      resumeAllSounds();
     }
   });
 
@@ -708,6 +721,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
           e.removeSelf();
           lives--;
           updateHearts();
+          playSound('playerHit', 0.5);
           if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
           else hitFlash();
         }
@@ -725,7 +739,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
             playerBullets.splice(j, 1);
             score += 10;
             scoreEl.textContent = `Score: ${score}`;
-            playEnemyDeathSound();
+            playSound('enemyDeath', 0.5);
             break;
           }
         }
@@ -739,6 +753,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
           enemyBullets.splice(i, 1);
           lives--;
           updateHearts();
+          playSound('playerHit', 0.5);
           if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
           else hitFlash();
         }
@@ -795,6 +810,8 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
     // Set the first tick time to kick off the rAF logic
     countdownLastTick = performance.now();
+
+    playSound('numberTick1', 0.3);
   }
 
   function updateCountdown(now, delta) {
@@ -813,6 +830,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         countdownEl.textContent = (3 - countdownStep).toString();
         countdownEl.style.color = colors[countdownStep];
         countdownRemainingMs = 1000; // Reset for the next 1 second interval
+        playSound('numberTick1', 0.5);
       } else if (countdownStep === 3) {
         // GO! (Duration: 800ms fade)
         countdownEl.textContent = 'GO!';
@@ -820,6 +838,8 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         countdownEl.style.transition = 'opacity 0.8s';
         countdownEl.style.opacity = '0';
         countdownRemainingMs = 800; // Duration of the 'GO!' fade
+        playSound('numberTick2', 0.3);
+        playSound('bgmMain', 0.1, true);
       } else if (countdownStep === 4) {
         // START GAME (After GO! fade is complete)
 
