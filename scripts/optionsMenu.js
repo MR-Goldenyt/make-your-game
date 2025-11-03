@@ -48,7 +48,7 @@ export function createOptionsMenu(onBack) {
             <span id="fpsValue" style="color:#00ff00;min-width:40px;text-align:center;font-weight:bold;"></span>
             <button id="fpsRight" style="width:24px;height:24px;">▶</button>
           </div>
-          <button class="btn8 primary" id="btnBack">Back</button>
+          <button class="btn8" id="btnBack">Back</button>
         </div>
         <div class="menu-panel" id="optionsInfo" style="margin-top:16px;">
           <h2>Settings</h2>

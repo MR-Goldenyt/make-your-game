@@ -31,8 +31,8 @@ export function createPlayerSelectMenu(onSelect, onBack) {
         <h1 class="menu-title">PLAYER SELECT</h1>
         <div class="menu-buttons">
           <button class="btn8 primary" id="btnNova" data-player="Nova">Nova</button>
-          <button class="btn8" id="btnBlaze" data-player="Blaze">Blaze</button>
-          <button class="btn8" id="btnBlink" data-player="Blink">Blink</button>
+          <button class="btn8 primary" id="btnBlaze" data-player="Blaze">Blaze</button>
+          <button class="btn8 primary" id="btnBlink" data-player="Blink">Blink</button>
           <button class="btn8" id="btnBack">Back</button>
         </div>
         <div class="menu-panel" id="playerInfo">

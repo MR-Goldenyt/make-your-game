@@ -7,9 +7,9 @@ export const playerModels = [
     },
     {
         name: "Blaze",
-        poweredImg: '/assets/entities/player_models/blaze/power.png',
-        noPowerImg: '/assets/entities/player_models/blaze/nopower.png',
-        projectile: '/assets/entities/projectiles/pellet.png'
+        poweredImg: '/assets/entities/player_models/blaze/power.svg',
+        noPowerImg: '/assets/entities/player_models/blaze/nopower.svg',
+        projectile: '/assets/entities/projectiles/blaze_laser.svg'
     },
     {
         name: "Blink",

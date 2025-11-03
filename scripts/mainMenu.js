@@ -19,8 +19,8 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
           Start Game
           <span class="hint">Press Enter</span>
         </button>
-        <button class="btn8" id="btnPlayer" type="button">Player Select</button>
-        <button class="btn8" id="btnOptions" type="button">Options</button>
+        <button class="btn8 primary" id="btnPlayer" type="button">Player Select</button>
+        <button class="btn8 primary" id="btnOptions" type="button">Options</button>
       </div>
       <div class="menu-panel" id="menuPanel">
         <h2>How to Play</h2>
