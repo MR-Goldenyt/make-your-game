@@ -288,48 +288,122 @@ body {
   -webkit-backdrop-filter: blur(4px);
   z-index: 3;
 }
-
 #pauseOverlay[data-show="true"] {
   display: flex;
 }
 
+/* Make pause card match the main menu CRT styling for consistency (narrow/vertical) */
 #pauseOverlay .pause-card {
-  background: #1c1c1c;
-  color: #f2f2f2;
-  padding: 1.25rem 1.75rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, .06);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
-  min-width: 260px;
-  max-width: 360px;
+  position: relative;
+  width: min(78vw, 420px); /* narrower, vertical card */
+  max-width: 300px;
+  padding: 20px;
+  min-height: 220px;
+  display: grid;
+  grid-auto-rows: auto;
+  gap: 12px;
+  align-items: center;
+  justify-items: center;
+  background: #0c0e12;
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px #000, 0 0 0 6px #222, 0 0 38px rgba(0, 0, 0, .6);
+  image-rendering: pixelated;
+  font-family: var(--font-main);
+  color: #e6ffe6;
+  box-sizing: border-box;
+}
+
+/* Keep the same green phosphor borders */
+#pauseOverlay .pause-card::before,
+#pauseOverlay .pause-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 2px solid #39d353;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px),
+      calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  box-shadow: inset 0 0 28px rgba(57, 211, 83, .15);
+}
+#pauseOverlay .pause-card::after {
+  inset: 10px;
+  border-color: rgba(57, 211, 83, .35);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px),
+      calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+
+/* scanlines inside the card */
+#pauseOverlay .pause-card .scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .12;
+  background:
+    repeating-linear-gradient(to bottom,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(255, 255, 255, 0.08) 1px,
+      transparent 2px,
+      transparent 4px);
+  mix-blend-mode: screen;
+}
+
+/* Title centered like main menu */
+#pauseOverlay .pause-card .pause-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.5vw, 1.8rem); /* Slightly larger title font */
+  letter-spacing: 1px;
+  color: #39d353;
+  text-shadow:
+    0 0 6px rgba(57, 211, 83, 0.7),
+    0 0 18px rgba(57, 211, 83, 0.25);
   text-align: center;
+  width: 100%;
 }
 
+/* Buttons stacked and fill the narrow card */
 #pauseOverlay .buttons {
-  margin-top: .75rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
   display: flex;
-  gap: .6rem;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem; /* Increased spacing between buttons */
+  width: 100%;
+  padding: 6px 4px 4px 4px;
+  box-sizing: border-box;
 }
 
+/* Buttons fill most of the card and match main menu look */
+#pauseOverlay .buttons button,
 #pauseOverlay button {
-  background: #333;
-  color: #f8f8f8;
-  border: none;
+  width: 70%;
+  max-width: 340px;
+  padding: 1rem 1.5rem; /* Increased padding for larger buttons */
+  font-size: 1.1rem; /* Increased font size for better readability */
+  text-align: center;
+  background: linear-gradient(180deg, #0a2d16 0%, #0a1f11 100%);
+  color: #e6ffe6;
   border-radius: 10px;
-  padding: .6rem 1rem;
-  font-size: 1rem;
+  border: none;
   cursor: pointer;
-  transition: background .2s ease, transform .15s ease, box-shadow .2s ease;
+  transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  box-shadow:
+    inset 0 0 0 2px #39d353,
+    inset 0 0 0 4px #0c2012,
+    0 6px 0 #1a1a1a;
 }
 
+/* Hover and active states */
 #pauseOverlay button:hover {
-  background: #982a2a;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, .3);
+  transform: translateY(-1px);
+  filter: saturate(1.1);
+  background: linear-gradient(180deg, #123e21 0%, #08140a 100%);
 }
 
 #pauseOverlay button:active {
   transform: translateY(0);
-  box-shadow: none;
+  box-shadow:
+    inset 0 0 0 2px #39d353,
+    inset 0 0 0 4px #0c2012,
+    0 2px 0 #1a1a1a;
 }
