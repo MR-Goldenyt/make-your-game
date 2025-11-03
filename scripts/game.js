@@ -60,16 +60,15 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   let gameScale = 1.5;
 
   let flashTimeout = null;
+  
   let allWavesSpawned = false;
+  let isSpawningNextWave = false;
+  const WAVE_DELAY_MS = 2000;
+  let waveDelayRemainingMs = 0;
 
   const enemies = [];
   const playerBullets = [];
   const enemyBullets = [];
-
-  // wave timers
-  let waveTimeoutId = null;
-  let waveRemainingMs = 0;
-  let waveScheduledAt = 0;
 
   // ─────────────────────────────────────────────────────────
   // ROOT / LAYOUT
@@ -212,13 +211,6 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   }
 
-  function clearWaveTimer() {
-    if (waveTimeoutId) {
-      clearTimeout(waveTimeoutId);
-      waveTimeoutId = null;
-    }
-  }
-
   function killPlayer() {
     if (flashTimeout) { clearTimeout(flashTimeout); flashTimeout = null; }
     player.el.style.display = 'none';
@@ -229,7 +221,6 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   function gameOver(win = false) {
     gamePaused = true;
     pauseMatchTimer();
-    clearWaveTimer();
 
     const endScreen = document.createElement('img');
     endScreen.src = win ? './assets/elements/stay-hard.jpg' : './assets/elements/gameover.png';
@@ -542,7 +533,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     return b;
   }
 
-  // ======= WAVES (pause-aware scheduler) =======
+  // ======= WAVES  =======
   function spawnWave(waveIndex) {
     const wave = waves[waveIndex];
     for (let i = 0; i < wave.enemyCount; i++) {
@@ -552,32 +543,15 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   }
 
-  function scheduleNextWave(delayMs = 15000) {
-    clearWaveTimer();
-    waveRemainingMs = delayMs;
-    waveScheduledAt = performance.now() + delayMs;
-    waveTimeoutId = setT(() => {
-      if (currentWave < waves.length) {
-        spawnWave(currentWave++);
-        scheduleNextWave(15000);
-      } else {
-        allWavesSpawned = true;
-        clearWaveTimer();
-      }
-    }, delayMs);
-  }
-
-  function pauseWaveTimer() {
-    if (!waveTimeoutId) return;
-    const now = performance.now();
-    waveRemainingMs = Math.max(0, waveScheduledAt - now);
-    clearWaveTimer();
-  }
-
-  function resumeWaveTimer() {
+  function checkAndSpawnNextWave() {
+    if (enemies.length > 0) return;
     if (currentWave >= waves.length) return;
-    const ms = Math.max(1, waveRemainingMs || 1);
-    scheduleNextWave(ms);
+
+    if (!isSpawningNextWave) {
+      isSpawningNextWave = true;
+      // START the delay by setting the full time required
+      waveDelayRemainingMs = WAVE_DELAY_MS;
+    }
   }
 
   // ======= MATCH TIMER (pause-aware) =======
@@ -597,11 +571,9 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     const paused = !!e.detail?.paused;
     if (paused) {
       pauseMatchTimer();
-      pauseWaveTimer();
     } else {
       if (!gamePaused) {
         resumeMatchTimer();
-        resumeWaveTimer();
       }
     }
   });
@@ -639,6 +611,18 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       // Whether countdown ran or not, we skip the main game simulation
       lastFrameTime = now;
       return;
+    }
+
+    if (isSpawningNextWave) {
+      // Only advance the timer if the game is NOT paused
+      waveDelayRemainingMs -= delta;
+
+      if (waveDelayRemainingMs <= 0) {
+        // Delay is over, spawn the next wave
+        spawnWave(currentWave++);
+        isSpawningNextWave = false; // Reset flag
+        waveDelayRemainingMs = 0;
+      }
     }
 
     // accumulate time since last RAF
@@ -760,7 +744,10 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         }
       }
 
-      if (allWavesSpawned && enemies.length === 0) {
+      checkAndSpawnNextWave();
+
+      if (currentWave >= waves.length && enemies.length === 0 && !allWavesSpawned) {
+        allWavesSpawned = true;
         gameOver(true);
         return;
       }
@@ -849,7 +836,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         // START THE GAME!
         gamePaused = false;
         resumeMatchTimer();
-        scheduleNextWave(5000);
+        checkAndSpawnNextWave();
 
         // Signal that the countdown is finished
         countdownLastTick = 0;
