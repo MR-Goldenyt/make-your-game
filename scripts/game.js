@@ -593,6 +593,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
   // ======= MAIN LOOP =======
   let fpsCap = getFpsCap();
+  const allowedFps = [60, 75, 120, 144, 165, 240, 300, 360];
+  if (!allowedFps.includes(fpsCap)) {
+    // fallback to 60
+    fpsCap = 60;
+    localStorage.setItem('fpsCap', fpsCap);
+  }
   // uncomment if realtime fps update is needed
   // window.addEventListener('settings:fpsCap', e => {
   //   fpsCap = e.detail.fps;

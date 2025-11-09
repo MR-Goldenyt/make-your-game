@@ -101,6 +101,7 @@ export function createOptionsMenu(onBack) {
 
   // Read saved FPS once
   let savedFps = parseInt(localStorage.getItem('fpsCap')) || 60;
+
   fpsValueEl.textContent = savedFps; // Always display immediately
 
   // Current allowed FPS (initial assumption)
@@ -140,10 +141,15 @@ export function createOptionsMenu(onBack) {
           monitorRefreshRate = measured;
           const allowed = fpsValues.filter(fps => fps <= monitorRefreshRate);
 
-          // Only touch display if saved FPS is no longer valid
+          // If saved FPS is invalid, reset to 60 or closest allowed
           if (!allowed.includes(savedFps)) {
+            savedFps = 60; // default fallback
+            if (!allowed.includes(savedFps)) {
+              // pick the highest allowed FPS ≤ monitor refresh
+              savedFps = allowed[allowed.length - 1];
+            }
             currentFpsValues = allowed;
-            currentFpsIndex = allowed.length - 1;
+            currentFpsIndex = currentFpsValues.indexOf(savedFps);
             updateFpsDisplay();
           } else {
             currentFpsValues = allowed;

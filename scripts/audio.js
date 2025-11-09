@@ -11,6 +11,11 @@ const SOUND_PATHS = {
     bgmMain: '/assets/entities/effects/background_music.mp3',
 };
 
+// --- Global volume variables (0.0 - 1.0) ---
+export let masterVolume = parseInt(localStorage.getItem('volumeGeneral') ?? 100) / 100;
+export let sfxVolume = parseInt(localStorage.getItem('volumeEffects') ?? 100) / 100;
+export let bgmVolume = parseInt(localStorage.getItem('volumeBGM') ?? 100) / 100;
+
 // array to store references to all active sound clones
 const playingSounds = [];
 
@@ -58,12 +63,16 @@ export function playSound(name, volume = 0.5, loop = false) {
     // Set the loop property if requested
     soundClone.loop = loop;
 
+    // Apply volume multipliers
+    const finalVolume = volume * masterVolume * (name === 'bgmMain' ? bgmVolume : sfxVolume);
+    soundClone.volume = finalVolume;
+
     // If this is the BGM, store the reference to control it later
     if (loop && name === 'bgmMain') {
         bgmAudioInstance = soundClone;
     }
     // Adjust Volume
-    soundClone.volume = volume;
+    soundClone.volume = finalVolume;
 
     // We only track non-looping sounds for automatic cleanup.
     if (!loop) {
@@ -125,6 +134,24 @@ export function playEnemyShootRateLimited(volume = 0.03) {
         lastEnemyShootSoundTime = now;
     }
 }
+
+// --- Listen to options menu slider events ---
+window.addEventListener('settings:volumeGeneral', e => {
+    masterVolume = e.detail.value / 100;
+    // Update all active sounds
+    if (bgmAudioInstance) bgmAudioInstance.volume = bgmVolume * masterVolume;
+    playingSounds.forEach(audio => audio.volume = sfxVolume * masterVolume);
+});
+
+window.addEventListener('settings:volumeEffects', e => {
+    sfxVolume = e.detail.value / 100;
+    playingSounds.forEach(audio => audio.volume = sfxVolume * masterVolume);
+});
+
+window.addEventListener('settings:volumeBGM', e => {
+    bgmVolume = e.detail.value / 100;
+    if (bgmAudioInstance) bgmAudioInstance.volume = bgmVolume * masterVolume;
+});
 
 // Call loadAllSounds immediately so audio files are ready when needed
 loadAllSounds();
