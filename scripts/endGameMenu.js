@@ -60,9 +60,10 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
   setTimeout(() => root.focus(), 0);
   // Remove listener on cleanup
   function cleanup() {
-    wrapper.remove();
-    if (menuBg) menuBg.style.display = 'none';
-    window.removeEventListener('keydown', handleEsc);
+    // wrapper.remove();
+    // if (menuBg) menuBg.style.display = 'none';
+    // window.removeEventListener('keydown', handleEsc);
+    location.reload(); // Simple way to reset state
   }
 
   return wrapper;
