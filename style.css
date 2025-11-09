@@ -407,3 +407,27 @@ body {
     inset 0 0 0 4px #0c2012,
     0 2px 0 #1a1a1a;
 }
+
+/* Pause menu button focus ring to match main menu */
+#pauseOverlay :is(button, .btn8):focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 8px #fff7;
+}
+#pauseOverlay :is(button, .btn8):focus {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 8px #fff7;
+}
+
+/* End-game menu focus ring to match main menu and remove browser default reddish outline */
+#endGameMenu:focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 8px #fff7;
+}
+#endGameMenu:focus {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff, 0 0 8px #fff7;
+}

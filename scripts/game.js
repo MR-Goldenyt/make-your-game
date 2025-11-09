@@ -1,9 +1,21 @@
 // scripts/game.js
-import { playerModels, enemyTypes, waves, explosionImg } from './models.js';
-import { setTransform, aabb, createFpsCounter, getFpsCap } from './utils.js'; // ← no debounce import
-import { setupInput, isLeft, isRight, isUp, isDown, isFire, isBoost } from './input.js';
-import { playSound, pauseAllSounds, resumeAllSounds, stopBGM } from './audio.js';
-
+import { playerModels, enemyTypes, waves, explosionImg } from "./models.js";
+import { setTransform, aabb, createFpsCounter, getFpsCap } from "./utils.js"; // ← no debounce import
+import {
+  setupInput,
+  isLeft,
+  isRight,
+  isUp,
+  isDown,
+  isFire,
+  isBoost,
+} from "./input.js";
+import {
+  playSound,
+  pauseAllSounds,
+  resumeAllSounds,
+  stopBGM,
+} from "./audio.js";
 
 // ======= Small local debounce (avoids import crash) =======
 function debounce(fn, wait = 150) {
@@ -15,7 +27,9 @@ function debounce(fn, wait = 150) {
 }
 
 // Build a fresh game instance each time.
-export function createGame({ root = document.getElementById('gameArea') } = {}) {
+export function createGame({
+  root = document.getElementById("gameArea"),
+} = {}) {
   // ─────────────────────────────────────────────────────────
   // Instance state / utilities
   // ─────────────────────────────────────────────────────────
@@ -27,8 +41,16 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     target.addEventListener(type, fn, opts);
     listeners.push({ target, type, fn, opts });
   };
-  const setT = (fn, ms) => { const id = setTimeout(fn, ms); timers.push({ kind: 'to', id }); return id; };
-  const setI = (fn, ms) => { const id = setInterval(fn, ms); timers.push({ kind: 'iv', id }); return id; };
+  const setT = (fn, ms) => {
+    const id = setTimeout(fn, ms);
+    timers.push({ kind: "to", id });
+    return id;
+  };
+  const setI = (fn, ms) => {
+    const id = setInterval(fn, ms);
+    timers.push({ kind: "iv", id });
+    return id;
+  };
 
   // ─────────────────────────────────────────────────────────
   // Input bootstrap per instance
@@ -41,7 +63,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   let lastWidth = window.innerWidth;
   let lastHeight = window.innerHeight;
 
-  let gamePaused = true;     // internal pause until countdown finishes
+  let gamePaused = true; // internal pause until countdown finishes
   let gameStarted = false;
   let currentWave = 0;
   let score = 0;
@@ -65,72 +87,75 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   // ROOT / LAYOUT
   // ─────────────────────────────────────────────────────────
   root.replaceChildren(); // start clean
-  root.style.position = 'relative';
-  root.style.width = '100%';
-  root.style.height = '100%';
-  root.style.overflow = 'hidden';
-  root.style.zIndex = '0';
+  root.style.position = "relative";
+  root.style.width = "100%";
+  root.style.height = "100%";
+  root.style.overflow = "hidden";
+  root.style.zIndex = "0";
 
   // ======= TOP BAR =======
-  const topBar = document.createElement('div');
-  topBar.style.position = 'fixed';
-  topBar.style.top = '0';
-  topBar.style.left = '0';
-  topBar.style.width = '100%';
-  topBar.style.height = '50px';
-  topBar.style.zIndex = '2';
-  topBar.style.backgroundColor = '#222';
-  topBar.style.display = 'flex';
-  topBar.style.justifyContent = 'space-around';
-  topBar.style.alignItems = 'center';
-  topBar.style.boxSizing = 'border-box';
+  const topBar = document.createElement("div");
+  topBar.style.position = "fixed";
+  topBar.style.top = "0";
+  topBar.style.left = "0";
+  topBar.style.width = "100%";
+  topBar.style.height = "50px";
+  topBar.style.zIndex = "2";
+  topBar.style.backgroundColor = "#222";
+  topBar.style.display = "flex";
+  topBar.style.justifyContent = "space-around";
+  topBar.style.alignItems = "center";
+  topBar.style.boxSizing = "border-box";
   topBar.style.fontFamily = "var(--font-main)";
   document.body.appendChild(topBar);
 
-  const scoreEl = document.createElement('div');
-  scoreEl.style.color = 'white';
+  const scoreEl = document.createElement("div");
+  scoreEl.style.color = "white";
   scoreEl.textContent = `Score: ${score}`;
   topBar.appendChild(scoreEl);
 
   // ======= HEART LIVES =======
-  const livesContainer = document.createElement('div');
-  livesContainer.style.display = 'flex';
-  livesContainer.style.gap = '5px';
+  const livesContainer = document.createElement("div");
+  livesContainer.style.display = "flex";
+  livesContainer.style.gap = "5px";
   topBar.appendChild(livesContainer);
 
   const heartImages = [];
-  function scaleValue(val) { return val * gameScale; }
+  function scaleValue(val) {
+    return val * gameScale;
+  }
 
   for (let i = 0; i < lives; i++) {
-    const heart = document.createElement('img');
-    heart.src = './assets/elements/heart.svg';
+    const heart = document.createElement("img");
+    heart.src = "./assets/elements/heart.svg";
     heart.style.width = `${scaleValue(24)}px`;
     heart.style.height = `${scaleValue(24)}px`;
-    heart.style.zIndex = '2';
+    heart.style.zIndex = "2";
     livesContainer.appendChild(heart);
     heartImages.push(heart);
   }
 
   function updateHearts() {
     for (let i = 0; i < heartImages.length; i++) {
-      heartImages[i].src = i < lives
-        ? './assets/elements/heart.svg'
-        : './assets/elements/heart-dmg.svg';
+      heartImages[i].src =
+        i < lives
+          ? "./assets/elements/heart.svg"
+          : "./assets/elements/heart-dmg.svg";
     }
   }
   updateHearts();
 
   // ======= TIME & FPS =======
-  const timeEl = document.createElement('div');
-  timeEl.style.color = 'white';
+  const timeEl = document.createElement("div");
+  timeEl.style.color = "white";
   timeEl.style.fontFamily = "var(--font-main)";
-  timeEl.textContent = 'Time: 0:00';
+  timeEl.textContent = "Time: 0:00";
   topBar.appendChild(timeEl);
 
-  const fpsEl = document.createElement('div');
-  fpsEl.style.color = 'white';
+  const fpsEl = document.createElement("div");
+  fpsEl.style.color = "white";
   fpsEl.style.fontFamily = "var(--font-main)";
-  fpsEl.textContent = 'FPS: 0';
+  fpsEl.textContent = "FPS: 0";
   topBar.appendChild(fpsEl);
 
   const fps = createFpsCounter({
@@ -146,7 +171,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     topBar.style.height = `${height}px`;
     topBar.style.fontSize = `${height * 0.4}px`;
     const heartSize = height * 0.8;
-    heartImages.forEach(heart => {
+    heartImages.forEach((heart) => {
       heart.style.width = `${heartSize}px`;
       heart.style.height = `${heartSize}px`;
     });
@@ -163,16 +188,16 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   resizeGameArea();
 
   // ======= COUNTDOWN =======
-  const countdownEl = document.createElement('div');
-  countdownEl.style.position = 'absolute';
-  countdownEl.style.top = '50%';
-  countdownEl.style.left = '50%';
-  countdownEl.style.transform = 'translate(-50%, -50%)';
-  countdownEl.style.fontFamily = 'monospace';
-  countdownEl.style.fontWeight = 'bold';
+  const countdownEl = document.createElement("div");
+  countdownEl.style.position = "absolute";
+  countdownEl.style.top = "50%";
+  countdownEl.style.left = "50%";
+  countdownEl.style.transform = "translate(-50%, -50%)";
+  countdownEl.style.fontFamily = "monospace";
+  countdownEl.style.fontWeight = "bold";
   countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
-  countdownEl.style.zIndex = '2';
-  countdownEl.style.textAlign = 'center';
+  countdownEl.style.zIndex = "2";
+  countdownEl.style.textAlign = "center";
   root.appendChild(countdownEl);
 
   function resizeCountdown() {
@@ -181,14 +206,14 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
   // ======= EXPLOSION (transform) =======
   function createExplosion(x, y, size = 64) {
-    const explosion = document.createElement('img');
+    const explosion = document.createElement("img");
     explosion.src = explosionImg;
-    explosion.style.position = 'absolute';
+    explosion.style.position = "absolute";
     explosion.style.width = `${size}px`;
     explosion.style.height = `${size}px`;
-    explosion.style.pointerEvents = 'none';
-    explosion.style.zIndex = '2';
-    explosion.style.willChange = 'transform';
+    explosion.style.pointerEvents = "none";
+    explosion.style.zIndex = "2";
+    explosion.style.willChange = "transform";
     root.appendChild(explosion);
     setTransform(explosion, x - size / 2, y - size / 2);
     setT(() => explosion.remove(), 700);
@@ -203,9 +228,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   }
 
   function killPlayer() {
-    if (flashTimeout) { clearTimeout(flashTimeout); flashTimeout = null; }
-    player.el.style.display = 'none';
-    player.noPowerEl.style.display = 'none';
+    if (flashTimeout) {
+      clearTimeout(flashTimeout);
+      flashTimeout = null;
+    }
+    player.el.style.display = "none";
+    player.noPowerEl.style.display = "none";
     player.alive = false;
   }
 
@@ -214,26 +242,27 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     pauseMatchTimer();
     stopBGM();
 
-    const endScreen = document.createElement('img');
-    endScreen.src = win ? './assets/elements/stay-hard.jpg' : './assets/elements/gameover.png';
-    endScreen.style.position = 'absolute';
-    endScreen.style.top = '50%';
-    endScreen.style.left = '50%';
-    endScreen.style.transform = 'translate(-50%, -50%)';
-    endScreen.style.width = `${window.innerWidth * 0.5}px`;
-    endScreen.style.height = 'auto';
-    endScreen.style.zIndex = '20';
-    root.appendChild(endScreen);
+    // Dynamically import the endGameMenu and show it
+    import("./endGameMenu.js").then((mod) => {
+      mod.createEndGameMenu({
+        score,
+        win,
+        onReturnToMenu: () => {
+          // Remove game area, show main menu
+          document.getElementById("gameArea")?.replaceChildren();
+          // Show main menu (assume showMenu is globally available or reload)
+          if (window.location && typeof window.location.reload === "function") {
+            window.location.reload();
+          }
+        },
+      });
+    });
 
     if (!win) {
-      playSound('gameOver', 0.3)
+      playSound("gameOver", 0.3);
     } else if (win) {
-      playSound('victory', 0.6)
+      playSound("victory", 0.6);
     }
-
-    // keep your space-to-reload behavior (optional; main handles restarts too)
-    const restartListener = (e) => { if (e.key === ' ') location.reload(); };
-    addListener(window, 'keydown', restartListener);
   }
 
   // ======= PLAYER =======
@@ -256,38 +285,39 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
       this.projectileImage = imageProjectile;
 
-      this.noPowerEl = document.createElement('img');
+      this.noPowerEl = document.createElement("img");
       this.noPowerEl.src = imageNoPower;
-      this.noPowerEl.className = 'player entity';
+      this.noPowerEl.className = "player entity";
       this.noPowerEl.style.width = `${this.w}px`;
       this.noPowerEl.style.height = `${this.h}px`;
-      this.noPowerEl.style.zIndex = '2';
-      this.noPowerEl.style.position = 'absolute';
-      this.noPowerEl.style.willChange = 'transform';
+      this.noPowerEl.style.zIndex = "2";
+      this.noPowerEl.style.position = "absolute";
+      this.noPowerEl.style.willChange = "transform";
       root.appendChild(this.noPowerEl);
 
-      this.el = document.createElement('img');
+      this.el = document.createElement("img");
       this.el.src = imagePowered;
-      this.el.className = 'player entity';
+      this.el.className = "player entity";
       this.el.style.width = `${this.w}px`;
       this.el.style.height = `${this.h}px`;
-      this.el.style.transition = 'opacity 0.3s ease';
-      this.el.style.zIndex = '3';
-      this.el.style.position = 'absolute';
-      this.el.style.willChange = 'transform';
+      this.el.style.transition = "opacity 0.3s ease";
+      this.el.style.zIndex = "3";
+      this.el.style.position = "absolute";
+      this.el.style.willChange = "transform";
       root.appendChild(this.el);
 
       this.alive = true;
 
       // hide until countdown finishes
-      this.el.style.display = 'none';
-      this.noPowerEl.style.display = 'none';
+      this.el.style.display = "none";
+      this.noPowerEl.style.display = "none";
     }
 
     setDirection(k) {
       if (this.isDashing || !this.alive) return;
 
-      let dx = 0, dy = 0;
+      let dx = 0,
+        dy = 0;
       if (k.w) dy -= 1;
       if (k.s) dy += 1;
       if (k.a) dx -= 1;
@@ -306,27 +336,40 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       this.isDashing = true;
       this.dashCooldown = true;
 
-      const angle = (this.rot - 90) * Math.PI / 180;
+      const angle = ((this.rot - 90) * Math.PI) / 180;
       this.vx = Math.cos(angle) * this.dashPower;
       this.vy = Math.sin(angle) * this.dashPower;
-      this.el.style.opacity = '0';
-      playSound('playerDash', 0.2);
+      this.el.style.opacity = "0";
+      playSound("playerDash", 0.2);
 
-      setT(() => { this.vx = 0; this.vy = 0; this.isDashing = false; }, this.dashDuration);
-      setT(() => { this.dashCooldown = false; this.el.style.opacity = '1'; }, this.dashCooldownTime);
+      setT(() => {
+        this.vx = 0;
+        this.vy = 0;
+        this.isDashing = false;
+      }, this.dashDuration);
+      setT(() => {
+        this.dashCooldown = false;
+        this.el.style.opacity = "1";
+      }, this.dashCooldownTime);
     }
 
     shoot() {
       if (this.shootCooldown || !this.alive) return;
       this.shootCooldown = true;
-      setT(() => this.shootCooldown = false, 100);
+      setT(() => (this.shootCooldown = false), 100);
 
       const centerX = this.x + this.w / 2;
       const centerY = this.y + this.h / 2;
-      const angleRad = (this.rot - 90) * Math.PI / 180;
+      const angleRad = ((this.rot - 90) * Math.PI) / 180;
 
-      createPlayerBullet(centerX, centerY, angleRad, this.rot, this.projectileImage);
-      playSound('playerShoot', 0.2);
+      createPlayerBullet(
+        centerX,
+        centerY,
+        angleRad,
+        this.rot,
+        this.projectileImage
+      );
+      playSound("playerShoot", 0.2);
     }
 
     // NOTE: accepts scale (multiplier compared to 60fps baseline)
@@ -355,10 +398,14 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   }
 
   // ======= ENTITIES ARRAYS / PLAYER INSTANCE =======
-  const selectedName = localStorage.getItem('playerSelectedShip') || 'Nova';
-  const model = playerModels.find(m => m.name === selectedName);
+  const selectedName = localStorage.getItem("playerSelectedShip") || "Nova";
+  const model = playerModels.find((m) => m.name === selectedName);
 
-  const player = new Player(model.poweredImg, model.noPowerImg, model.projectile);
+  const player = new Player(
+    model.poweredImg,
+    model.noPowerImg,
+    model.projectile
+  );
 
   // -------- Factories: numeric models from the start --------
   function createEnemy(type) {
@@ -368,48 +415,66 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     let x, y;
     const side = Math.floor(Math.random() * 4);
     switch (side) {
-      case 0: x = Math.random() * window.innerWidth; y = -h; break;
-      case 1: x = Math.random() * window.innerWidth; y = window.innerHeight + h; break;
-      case 2: x = -w; y = Math.random() * window.innerHeight; break;
-      case 3: x = window.innerWidth + w; y = Math.random() * window.innerHeight; break;
+      case 0:
+        x = Math.random() * window.innerWidth;
+        y = -h;
+        break;
+      case 1:
+        x = Math.random() * window.innerWidth;
+        y = window.innerHeight + h;
+        break;
+      case 2:
+        x = -w;
+        y = Math.random() * window.innerHeight;
+        break;
+      case 3:
+        x = window.innerWidth + w;
+        y = Math.random() * window.innerHeight;
+        break;
     }
 
-    const el = document.createElement('img');
+    const el = document.createElement("img");
     el.src = type.img;
     el.alt = type.name;
-    el.className = 'enemy entity';
-    el.style.position = 'absolute';
+    el.className = "enemy entity";
+    el.style.position = "absolute";
     el.style.width = `${w}px`;
     el.style.height = `${h}px`;
-    el.style.zIndex = '1';
-    el.style.willChange = 'transform';
+    el.style.zIndex = "1";
+    el.style.willChange = "transform";
     root.appendChild(el);
 
     const enemy = {
       type,
-      el, x, y, w, h,
-      vx: 0, vy: 0, rot: 0,
+      el,
+      x,
+      y,
+      w,
+      h,
+      vx: 0,
+      vy: 0,
+      rot: 0,
       zigzagCounter: 0,
       lastShot: 0,
       wrapCounter: 0,
       // NOTE: update accepts (nowMs, scale) where scale is multiplier vs 60fps baseline
       update(nowMs, scale = 1) {
         switch (this.type.behavior) {
-          case 'straight':
+          case "straight":
             if (!this.vx && !this.vy) {
               const angle = Math.random() * 2 * Math.PI;
               this.vx = Math.cos(angle) * this.type.speed;
               this.vy = Math.sin(angle) * this.type.speed;
             }
             break;
-          case 'zigzag':
+          case "zigzag":
             this.zigzagCounter++;
             this.vx = this.type.speed;
             this.vy = Math.sin(this.zigzagCounter * 0.1) * 5 * this.type.speed;
             break;
-          case 'chase': {
-            const dx = (player.x - this.x);
-            const dy = (player.y - this.y);
+          case "chase": {
+            const dx = player.x - this.x;
+            const dy = player.y - this.y;
             const dist = Math.hypot(dx, dy) || 1;
             this.vx = (dx / dist) * this.type.speed;
             this.vy = (dy / dist) * this.type.speed;
@@ -421,23 +486,27 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         this.x += this.vx * scale;
         this.y += this.vy * scale;
 
-        if (this.type.ability === 'shoot') {
+        if (this.type.ability === "shoot") {
           if (nowMs - this.lastShot > this.type.shootCooldown) {
             const centerX = this.x + this.w / 2;
             const centerY = this.y + this.h / 2;
-            const dx = (player.x + player.w / 2) - centerX;
-            const dy = (player.y + player.h / 2) - centerY;
+            const dx = player.x + player.w / 2 - centerX;
+            const dy = player.y + player.h / 2 - centerY;
             const angleRad = Math.atan2(dy, dx);
             createEnemyBullet(centerX, centerY, angleRad);
             this.lastShot = nowMs;
           }
         }
       },
-      render() { el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`; },
+      render() {
+        el.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
+      },
       isOutOfBounds() {
         return (
-          this.x < -100 || this.x > window.innerWidth + 100 ||
-          this.y < -100 || this.y > window.innerHeight + 100
+          this.x < -100 ||
+          this.x > window.innerWidth + 100 ||
+          this.y < -100 ||
+          this.y > window.innerHeight + 100
         );
       },
       removeSelf() {
@@ -472,32 +541,43 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         if (wrapped) {
           this.wrapCounter++;
         }
-      }
+      },
     };
 
     enemy.render?.();
     return enemy;
   }
 
-  function createPlayerBullet(originX, originY, angleRad, rotDeg, projectileImage) {
-    const bw = scaleValue(16), bh = scaleValue(16);
+  function createPlayerBullet(
+    originX,
+    originY,
+    angleRad,
+    rotDeg,
+    projectileImage
+  ) {
+    const bw = scaleValue(16),
+      bh = scaleValue(16);
     const speed = scaleValue(10);
 
-    const el = document.createElement('img');
+    const el = document.createElement("img");
     el.src = projectileImage;
-    el.className = 'bullet entity';
-    el.style.position = 'absolute';
+    el.className = "bullet entity";
+    el.style.position = "absolute";
     el.style.width = `${bw}px`;
     el.style.height = `${bh}px`;
-    el.style.zIndex = '1';
-    el.style.willChange = 'transform';
+    el.style.zIndex = "1";
+    el.style.willChange = "transform";
     root.appendChild(el);
 
     const b = {
-      el, x: originX - bw / 2, y: originY - bh / 2, w: bw, h: bh,
+      el,
+      x: originX - bw / 2,
+      y: originY - bh / 2,
+      w: bw,
+      h: bh,
       vx: Math.cos(angleRad) * speed,
       vy: Math.sin(angleRad) * speed,
-      rot: rotDeg
+      rot: rotDeg,
     };
 
     el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
@@ -510,26 +590,31 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50;
 
   function createEnemyBullet(originX, originY, angleRad) {
-    const bw = scaleValue(12), bh = scaleValue(12);
+    const bw = scaleValue(12),
+      bh = scaleValue(12);
     const speed = scaleValue(5);
 
-    const el = document.createElement('img');
-    el.src = './assets/entities/projectiles/pellet.png';
-    el.className = 'bullet entity';
-    el.style.position = 'absolute';
+    const el = document.createElement("img");
+    el.src = "./assets/entities/projectiles/pellet.png";
+    el.className = "bullet entity";
+    el.style.position = "absolute";
     el.style.width = `${bw}px`;
     el.style.height = `${bh}px`;
-    el.style.zIndex = '0';
-    el.style.willChange = 'transform';
+    el.style.zIndex = "0";
+    el.style.willChange = "transform";
     root.appendChild(el);
 
     const rotDeg = angleRad * (180 / Math.PI) + 90;
 
     const b = {
-      el, x: originX - bw / 2, y: originY - bh / 2, w: bw, h: bh,
+      el,
+      x: originX - bw / 2,
+      y: originY - bh / 2,
+      w: bw,
+      h: bh,
       vx: Math.cos(angleRad) * speed,
       vy: Math.sin(angleRad) * speed,
-      rot: rotDeg
+      rot: rotDeg,
     };
 
     el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
@@ -537,7 +622,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
 
     const now = performance.now();
     if (now - lastEnemyShootSoundTime > ENEMY_SHOOT_SOUND_RATE_LIMIT) {
-      playSound('enemyShoot', 0.1);
+      playSound("enemyShoot", 0.1);
       lastEnemyShootSoundTime = now;
     }
 
@@ -548,9 +633,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
   function spawnWave(waveIndex) {
     const wave = waves[waveIndex];
     for (let i = 0; i < wave.enemyCount; i++) {
-      const typeName = wave.types[Math.floor(Math.random() * wave.types.length)];
-      const type = enemyTypes.find(t => t.name === typeName);
-      enemies.push(createEnemy({ ...type, speed: type.speed * wave.speedMultiplier }));
+      const typeName =
+        wave.types[Math.floor(Math.random() * wave.types.length)];
+      const type = enemyTypes.find((t) => t.name === typeName);
+      enemies.push(
+        createEnemy({ ...type, speed: type.speed * wave.speedMultiplier })
+      );
     }
   }
 
@@ -572,13 +660,17 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       matchSeconds++;
       const minutes = Math.floor(matchSeconds / 60);
       const seconds = matchSeconds % 60;
-      timeEl.textContent = `Time: ${minutes}:${seconds.toString().padStart(2, '0')}`;
+      timeEl.textContent = `Time: ${minutes}:${seconds
+        .toString()
+        .padStart(2, "0")}`;
     }, 1000);
   }
-  function resumeMatchTimer() { startMatchTimer(); }
+  function resumeMatchTimer() {
+    startMatchTimer();
+  }
 
   // ======= PAUSE OVERLAY INTEGRATION =======
-  addListener(window, 'game:pause', (e) => {
+  addListener(window, "game:pause", (e) => {
     const paused = !!e.detail?.paused;
     if (paused) {
       pauseMatchTimer();
@@ -662,7 +754,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     while (accumulatedTime >= frameDuration) {
       // ----- INPUT -----
       // keep exactly as before — input fires every simulation tick
-      player.setDirection({ w: isUp(), a: isLeft(), s: isDown(), d: isRight() });
+      player.setDirection({
+        w: isUp(),
+        a: isLeft(),
+        s: isDown(),
+        d: isRight(),
+      });
       if (isFire()) player.shoot();
       if (isBoost()) player.dash();
 
@@ -687,7 +784,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         const b = playerBullets[i];
         b.x += b.vx * frameScale;
         b.y += b.vy * frameScale;
-        if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
+        if (
+          b.x < -20 ||
+          b.y < -20 ||
+          b.x > window.innerWidth + 20 ||
+          b.y > window.innerHeight + 20
+        ) {
           b.el.remove();
           playerBullets.splice(i, 1);
         }
@@ -697,7 +799,12 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
         const b = enemyBullets[i];
         b.x += b.vx * frameScale;
         b.y += b.vy * frameScale;
-        if (b.x < -20 || b.y < -20 || b.x > window.innerWidth + 20 || b.y > window.innerHeight + 20) {
+        if (
+          b.x < -20 ||
+          b.y < -20 ||
+          b.x > window.innerWidth + 20 ||
+          b.y > window.innerHeight + 20
+        ) {
           b.el.remove();
           enemyBullets.splice(i, 1);
         }
@@ -706,10 +813,10 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
       // ----- COLLISIONS -----
       const hitFlash = () => {
         if (!player.alive) return;
-        player.el.style.opacity = '0.4';
+        player.el.style.opacity = "0.4";
         if (flashTimeout) clearTimeout(flashTimeout);
         flashTimeout = setT(() => {
-          player.el.style.opacity = '1';
+          player.el.style.opacity = "1";
           flashTimeout = null;
         }, 200);
       };
@@ -721,9 +828,17 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
           e.removeSelf();
           lives--;
           updateHearts();
-          playSound('playerHit', 0.5);
-          if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
-          else hitFlash();
+          playSound("playerHit", 0.5);
+          if (lives <= 0) {
+            createExplosion(
+              player.x + player.w / 2,
+              player.y + player.h / 2,
+              100
+            );
+            killPlayer();
+            gameOver();
+            return;
+          } else hitFlash();
         }
       }
 
@@ -739,7 +854,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
             playerBullets.splice(j, 1);
             score += 10;
             scoreEl.textContent = `Score: ${score}`;
-            playSound('enemyDeath', 0.5);
+            playSound("enemyDeath", 0.5);
             break;
           }
         }
@@ -753,15 +868,27 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
           enemyBullets.splice(i, 1);
           lives--;
           updateHearts();
-          playSound('playerHit', 0.5);
-          if (lives <= 0) { createExplosion(player.x + player.w / 2, player.y + player.h / 2, 100); killPlayer(); gameOver(); return; }
-          else hitFlash();
+          playSound("playerHit", 0.5);
+          if (lives <= 0) {
+            createExplosion(
+              player.x + player.w / 2,
+              player.y + player.h / 2,
+              100
+            );
+            killPlayer();
+            gameOver();
+            return;
+          } else hitFlash();
         }
       }
 
       checkAndSpawnNextWave();
 
-      if (currentWave >= waves.length && enemies.length === 0 && !allWavesSpawned) {
+      if (
+        currentWave >= waves.length &&
+        enemies.length === 0 &&
+        !allWavesSpawned
+      ) {
         allWavesSpawned = true;
         gameOver(true);
         return;
@@ -802,16 +929,16 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     // Reset state for the start
     countdownStep = 0;
     countdownRemainingMs = 1000;
-    countdownEl.style.opacity = '1';
+    countdownEl.style.opacity = "1";
 
-    const colors = ['red', 'yellow', 'green', 'white'];
+    const colors = ["red", "yellow", "green", "white"];
     countdownEl.textContent = (3 - countdownStep).toString();
     countdownEl.style.color = colors[countdownStep];
 
     // Set the first tick time to kick off the rAF logic
     countdownLastTick = performance.now();
 
-    playSound('numberTick1', 0.3);
+    playSound("numberTick1", 0.3);
   }
 
   function updateCountdown(now, delta) {
@@ -823,34 +950,34 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     if (countdownRemainingMs <= 0) {
       countdownStep++;
 
-      const colors = ['red', 'yellow', 'green', 'white'];
+      const colors = ["red", "yellow", "green", "white"];
 
       if (countdownStep < 3) {
         // COUNTDOWN: 3, 2, 1
         countdownEl.textContent = (3 - countdownStep).toString();
         countdownEl.style.color = colors[countdownStep];
         countdownRemainingMs = 1000; // Reset for the next 1 second interval
-        playSound('numberTick1', 0.5);
+        playSound("numberTick1", 0.5);
       } else if (countdownStep === 3) {
         // GO! (Duration: 800ms fade)
-        countdownEl.textContent = 'GO!';
+        countdownEl.textContent = "GO!";
         countdownEl.style.color = colors[3];
-        countdownEl.style.transition = 'opacity 0.8s';
-        countdownEl.style.opacity = '0';
+        countdownEl.style.transition = "opacity 0.8s";
+        countdownEl.style.opacity = "0";
         countdownRemainingMs = 800; // Duration of the 'GO!' fade
-        playSound('numberTick2', 0.3);
-        playSound('bgmMain', 0.1, true);
+        playSound("numberTick2", 0.3);
+        playSound("bgmMain", 0.1, true);
       } else if (countdownStep === 4) {
         // START GAME (After GO! fade is complete)
 
         // Clean up countdown element
-        countdownEl.style.display = 'none';
+        countdownEl.style.display = "none";
 
         // Reset player position and display
         player.x = window.innerWidth / 2 - player.w / 2;
         player.y = window.innerHeight - scaleValue(120);
-        player.el.style.display = 'block';
-        player.noPowerEl.style.display = 'block';
+        player.el.style.display = "block";
+        player.noPowerEl.style.display = "block";
         player.alive = true;
 
         // START THE GAME!
@@ -864,16 +991,8 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   }
 
-  // ======= START GAME ON FIRST INPUT =======
-  const firstKeys = new Set(['w', 'a', 's', 'd', ' ', 'shift', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown']);
-  const onFirstKey = (e) => {
-    const k = e.key?.toLowerCase?.();
-    if (!gameStarted && firstKeys.has(k)) {
-      startCountdown();
-      gameStarted = true;
-    }
-  };
-  addListener(window, 'keydown', onFirstKey);
+  startCountdown();
+  gameStarted = true;
 
   // ======= RESIZE (debounced) =======
   const handleResize = () => {
@@ -899,7 +1018,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     player.noPowerEl.style.width = `${player.w}px`;
     player.noPowerEl.style.height = `${player.h}px`;
 
-    enemies.forEach(enemy => {
+    enemies.forEach((enemy) => {
       enemy.w = scaleValue(enemy.type.width);
       enemy.h = scaleValue(enemy.type.height);
       enemy.el.style.width = `${enemy.w}px`;
@@ -907,7 +1026,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     });
 
     const heartSize = window.innerHeight * 0.04 * gameScale * 0.8;
-    heartImages.forEach(heart => {
+    heartImages.forEach((heart) => {
       heart.style.width = `${heartSize}px`;
       heart.style.height = `${heartSize}px`;
     });
@@ -922,7 +1041,7 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     }
   };
   const onResize = debounce(handleResize, 150);
-  addListener(window, 'resize', onResize);
+  addListener(window, "resize", onResize);
 
   // ======= BOOT LOOP =======
   rafId = requestAnimationFrame(animate);
@@ -932,29 +1051,52 @@ export function createGame({ root = document.getElementById('gameArea') } = {}) 
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
 
-    timers.forEach(t => t.kind === 'iv' ? clearInterval(t.id) : clearTimeout(t.id));
+    timers.forEach((t) =>
+      t.kind === "iv" ? clearInterval(t.id) : clearTimeout(t.id)
+    );
     timers = [];
 
     listeners.forEach(({ target, type, fn, opts }) => {
-      try { target.removeEventListener(type, fn, opts); } catch { }
+      try {
+        target.removeEventListener(type, fn, opts);
+      } catch {}
     });
     listeners.length = 0;
 
     // Cancel stray timeouts
-    if (flashTimeout) { clearTimeout(flashTimeout); flashTimeout = null; }
+    if (flashTimeout) {
+      clearTimeout(flashTimeout);
+      flashTimeout = null;
+    }
 
     // Clear wave + match timers
     clearWaveTimer();
     pauseMatchTimer();
 
     // Remove DOM
-    try { root.replaceChildren(); } catch { }
-    try { topBar.remove(); } catch { }
+    try {
+      root.replaceChildren();
+    } catch {}
+    try {
+      topBar.remove();
+    } catch {}
 
     // Remove entities safely
-    enemies.splice(0).forEach(e => { try { e.el.remove(); } catch { } });
-    playerBullets.splice(0).forEach(b => { try { b.el.remove(); } catch { } });
-    enemyBullets.splice(0).forEach(b => { try { b.el.remove(); } catch { } });
+    enemies.splice(0).forEach((e) => {
+      try {
+        e.el.remove();
+      } catch {}
+    });
+    playerBullets.splice(0).forEach((b) => {
+      try {
+        b.el.remove();
+      } catch {}
+    });
+    enemyBullets.splice(0).forEach((b) => {
+      try {
+        b.el.remove();
+      } catch {}
+    });
   }
 
   return { teardown };
