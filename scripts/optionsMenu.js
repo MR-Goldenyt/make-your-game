@@ -42,6 +42,10 @@ export function createOptionsMenu(onBack) {
             <label for="bgmVolume">BGM Volume</label>
             <input type="range" id="bgmVolume" min="0" max="100">
           </div>
+          <div class="option-row" id="rowGUIScale" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <label for="guiScale">GUI Scale</label>
+            <input type="range" id="guiScale" min="20" max="100">
+          </div>
           <div class="option-row" id="fpsOption" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 0;">
             <span style="color:#fff;">FPS Cap</span>
             <button id="fpsLeft" style="width:24px;height:24px;">◀</button>
@@ -65,7 +69,8 @@ export function createOptionsMenu(onBack) {
   const sliders = [
     { id: 'generalVolume', key: 'volumeGeneral', rowId: 'rowGeneral', label: 'Master Volume', description: 'Controls the overall game volume for music, sound effects, and UI audio.' },
     { id: 'effectsVolume', key: 'volumeEffects', rowId: 'rowEffects', label: 'Effects Volume', description: 'Adjust the volume of sound effects like explosions, lasers, and UI clicks.' },
-    { id: 'bgmVolume', key: 'volumeBGM', rowId: 'rowBGM', label: 'BGM Volume', description: 'Controls the volume of background music only.' }
+    { id: 'bgmVolume', key: 'volumeBGM', rowId: 'rowBGM', label: 'BGM Volume', description: 'Controls the volume of background music only.' },
+    { id: 'guiScale', key: 'guiScale', rowId: 'rowGUIScale', label: 'GUI Scale', description: 'Adjust the size of the user interface.' }
   ];
 
   sliders.forEach(({ id, key, rowId, label, description }) => {
