@@ -50,6 +50,9 @@ import { createMainMenu } from './mainMenu.js';
     const resumeBtn = document.getElementById('resumeBtn');
     const restartBtn = document.getElementById('restartBtn');
     const menuBtn = document.getElementById('menuBtn');
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const pauseButtons = [resumeBtn, restartBtn, menuBtn];
+    let pauseIdx = 0;
 
     // ✅ Continue: just unpause
     resumeBtn?.addEventListener('click', () => api.setPaused(false));
@@ -79,6 +82,93 @@ import { createMainMenu } from './mainMenu.js';
       // }
 
       location.reload();
+    });
+
+    function focusPauseBtn(target) {
+      let idx;
+      if (target instanceof HTMLElement) {
+        idx = pauseButtons.indexOf(target);
+        if (idx === -1) return;
+      } else {
+        idx = (target + pauseButtons.length) % pauseButtons.length;
+      }
+      pauseIdx = idx;
+      pauseButtons[pauseIdx].focus();
+    }
+
+    pauseButtons.forEach(btn => {
+      btn.addEventListener('mouseenter', () => {
+        focusPauseBtn(btn);
+      });
+      btn.addEventListener('focus', () => {
+        focusPauseBtn(btn);
+      });
+    });
+
+    // Attach keydown to window for reliable event capture
+    function pauseMenuKeyHandler(e) {
+      if (!pauseOverlay || pauseOverlay.getAttribute('data-show') !== 'true') return;
+      const k = e.key.toLowerCase();
+      if (k === 'enter' || k === ' ') {
+        e.preventDefault();
+        pauseButtons[pauseIdx].click();
+      } else if (k === 'arrowdown' || (k === 'tab' && !e.shiftKey)) {
+        e.preventDefault();
+        focusPauseBtn(pauseIdx + 1);
+      } else if (k === 'arrowup' || (k === 'tab' && e.shiftKey)) {
+        e.preventDefault();
+        focusPauseBtn(pauseIdx - 1);
+      }
+    }
+    window.addEventListener('keydown', pauseMenuKeyHandler);
+
+    // Focus overlay and first button when shown
+    function tryFocusPause() {
+      if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
+        setTimeout(() => {
+          pauseOverlay.tabIndex = 0;
+          pauseOverlay.focus();
+          focusPauseBtn(0);
+        }, 0);
+      }
+    }
+    // Observe pauseOverlay visibility
+    const observer = new MutationObserver(tryFocusPause);
+    if (pauseOverlay) {
+      observer.observe(pauseOverlay, { attributes: true, attributeFilter: ['data-show'] });
+    }
+
+    // Prevent tabbing out of overlay
+    pauseButtons.forEach(btn => {
+      btn.addEventListener('blur', () => {
+        if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
+          setTimeout(() => {
+            if (!pauseButtons.some(b => b === document.activeElement)) {
+              pauseOverlay.focus();
+            }
+          }, 0);
+        }
+      });
+    });
+
+    // Always refocus overlay if user tries to tab out
+    pauseButtons.forEach(btn => {
+      btn.addEventListener('blur', () => {
+        if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
+          setTimeout(() => {
+            if (!pauseButtons.some(b => b === document.activeElement)) {
+              enablePauseOverlayFocus();
+            }
+          }, 0);
+        }
+      });
+    });
+
+    // Refocus overlay on ESC pause
+    window.addEventListener('keydown', (e) => {
+      if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true' && document.activeElement !== pauseOverlay) {
+        enablePauseOverlayFocus();
+      }
     });
   });
 
@@ -189,8 +279,10 @@ import { createMainMenu } from './mainMenu.js';
 
     // ESC to toggle pause only when game is running and menu is hidden
     if (e.key === 'Escape') {
+      // Prevent pause menu if end-game menu is visible
+      const endGameMenu = document.getElementById('endGameMenuWrapper');
+      if (endGameMenu) return;
       if (gameLoaded && !menuVisible()) {
-        // We do not preventDefault here — just toggle pause state
         window.cosmo.toggle();
       }
     }
@@ -203,4 +295,5 @@ import { createMainMenu } from './mainMenu.js';
     const ok = document.querySelector('script[type="module"][src="./scripts/main.js"]');
     if (!ok) console.warn('[main] index.html should load ./scripts/main.js with a relative path.');
   })();
+
 })();
