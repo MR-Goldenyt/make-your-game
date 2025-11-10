@@ -1050,11 +1050,16 @@ export function createGame({
   addListener(window, "resize", onResize);
 
   // ======= BOOT LOOP =======
-  rafId = requestAnimationFrame(animate);
+  // rafId = requestAnimationFrame(animate);
+
+  // Use setInterval for the game loop instead of requestAnimationFrame
+  const frameDuration = 1000 / fpsCap;
+  rafId = setInterval(() => animate(performance.now()), frameDuration);
 
   // ======= PUBLIC TEARDOWN =======
   function teardown() {
-    if (rafId) cancelAnimationFrame(rafId);
+    // if (rafId) cancelAnimationFrame(rafId);
+    if (rafId) clearInterval(rafId);
     rafId = null;
 
     timers.forEach((t) =>
@@ -1065,7 +1070,7 @@ export function createGame({
     listeners.forEach(({ target, type, fn, opts }) => {
       try {
         target.removeEventListener(type, fn, opts);
-      } catch {}
+      } catch { }
     });
     listeners.length = 0;
 
@@ -1082,26 +1087,26 @@ export function createGame({
     // Remove DOM
     try {
       root.replaceChildren();
-    } catch {}
+    } catch { }
     try {
       topBar.remove();
-    } catch {}
+    } catch { }
 
     // Remove entities safely
     enemies.splice(0).forEach((e) => {
       try {
         e.el.remove();
-      } catch {}
+      } catch { }
     });
     playerBullets.splice(0).forEach((b) => {
       try {
         b.el.remove();
-      } catch {}
+      } catch { }
     });
     enemyBullets.splice(0).forEach((b) => {
       try {
         b.el.remove();
-      } catch {}
+      } catch { }
     });
   }
 
