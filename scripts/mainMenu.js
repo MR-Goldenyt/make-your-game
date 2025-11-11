@@ -58,28 +58,28 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     panel.innerHTML = `<h2>${title}</h2><p>${text}</p>`;
   };
 
-  // Hover/Focus context text
+  // Hover/Focus context text (optimized with lookup object)
+  const panelTexts = {
+    btnStart: 'Begin your run. Countdown, then blast off.',
+    btnPlayer: 'Pick your ship/model before launching.',
+    btnOptions: 'Audio, difficulty, and accessibility settings.'
+  };
+  
   let hoveredButton = null;
+  
+  function updatePanel(btn) {
+    setPanel(labels[btn.id], panelTexts[btn.id]);
+  }
+  
   focusables.forEach(btn => {
     btn.addEventListener('mouseenter', () => {
-      setPanel(labels[btn.id],
-        btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
-          : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
-            : 'Audio, difficulty, and accessibility settings.'
-      );
+      updatePanel(btn);
       hoveredButton = btn;
       focusBtn(btn);
     });
 
-    // Uncomment if you want hoveredButton to reset on mouse leave
-    // btn.addEventListener('mouseleave', () => hoveredButton = null);
-
     btn.addEventListener('focus', () => {
-      setPanel(labels[btn.id],
-        btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
-          : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
-            : 'Audio, difficulty, and accessibility settings.'
-      );
+      updatePanel(btn);
       focusBtn(btn);
     });
   });

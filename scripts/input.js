@@ -20,7 +20,13 @@ export const isBoost  = () => keys.shift;
  * Options:
  *  - preventScroll: prevent default browser scroll on arrows/space (default true)
  */
+let inputInitialized = false;
+
 export function setupInput({ preventScroll = true } = {}) {
+  // Prevent multiple initialization
+  if (inputInitialized) return;
+  inputInitialized = true;
+
   const blockKeys = new Set([' ', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown']);
 
   window.addEventListener('keydown', (e) => {
@@ -29,14 +35,16 @@ export function setupInput({ preventScroll = true } = {}) {
     // Optional: stop page scrolling on gameplay keys
     if (preventScroll && blockKeys.has(k)) e.preventDefault();
 
-    // Arrow → WASD aliases
-    if (k === 'arrowleft')  keys.a = true;
-    else if (k === 'arrowright') keys.d = true;
-    else if (k === 'arrowup')    keys.w = true;
-    else if (k === 'arrowdown')  keys.s = true;
-
-    // Direct keys
-    if (k in keys) keys[k] = true;
+    // Arrow → WASD aliases (optimized with switch for better branch prediction)
+    switch (k) {
+      case 'arrowleft':  keys.a = true; break;
+      case 'arrowright': keys.d = true; break;
+      case 'arrowup':    keys.w = true; break;
+      case 'arrowdown':  keys.s = true; break;
+      default:
+        // Direct keys
+        if (k in keys) keys[k] = true;
+    }
   }, { passive: false });
 
   window.addEventListener('keyup', (e) => {
@@ -44,11 +52,13 @@ export function setupInput({ preventScroll = true } = {}) {
 
     if (preventScroll && blockKeys.has(k)) e.preventDefault();
 
-    if (k === 'arrowleft')  keys.a = false;
-    else if (k === 'arrowright') keys.d = false;
-    else if (k === 'arrowup')    keys.w = false;
-    else if (k === 'arrowdown')  keys.s = false;
-
-    if (k in keys) keys[k] = false;
+    switch (k) {
+      case 'arrowleft':  keys.a = false; break;
+      case 'arrowright': keys.d = false; break;
+      case 'arrowup':    keys.w = false; break;
+      case 'arrowdown':  keys.s = false; break;
+      default:
+        if (k in keys) keys[k] = false;
+    }
   }, { passive: false });
 }

@@ -22,12 +22,42 @@ const playingSounds = [];
 // This object will store the pre-loaded Audio objects
 const loadedSounds = {};
 
+// Object pools for audio to reduce allocations
+const audioPool = new Map();
+const MAX_POOL_SIZE = 20;
+
 // Rate-limiting for enemy shooting sound (shared state for rate limiting)
 let lastEnemyShootSoundTime = 0;
 const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50; // in milliseconds
 
 // Variable to hold the single, persistent BGM Audio object
 let bgmAudioInstance = null;
+
+/**
+ * Get an audio element from the pool or create a new one
+ */
+function getAudioFromPool(name) {
+    if (!audioPool.has(name)) {
+        audioPool.set(name, []);
+    }
+    const pool = audioPool.get(name);
+    return pool.pop() || null;
+}
+
+/**
+ * Return an audio element to the pool
+ */
+function returnAudioToPool(name, audio) {
+    if (!audioPool.has(name)) {
+        audioPool.set(name, []);
+    }
+    const pool = audioPool.get(name);
+    if (pool.length < MAX_POOL_SIZE) {
+        audio.pause();
+        audio.currentTime = 0;
+        pool.push(audio);
+    }
+}
 
 
 /**
@@ -57,8 +87,11 @@ export function playSound(name, volume = 0.5, loop = false) {
         return;
     }
 
-    // Clone: Create a new instance
-    const soundClone = audio.cloneNode();
+    // Try to get from pool first, otherwise clone
+    let soundClone = loop ? null : getAudioFromPool(name);
+    if (!soundClone) {
+        soundClone = audio.cloneNode();
+    }
 
     // Set the loop property if requested
     soundClone.loop = loop;
@@ -71,8 +104,6 @@ export function playSound(name, volume = 0.5, loop = false) {
     if (loop && name === 'bgmMain') {
         bgmAudioInstance = soundClone;
     }
-    // Adjust Volume
-    soundClone.volume = finalVolume;
 
     // We only track non-looping sounds for automatic cleanup.
     if (!loop) {
@@ -81,6 +112,8 @@ export function playSound(name, volume = 0.5, loop = false) {
             if (index > -1) {
                 playingSounds.splice(index, 1);
             }
+            // Return to pool after playing
+            returnAudioToPool(name, soundClone);
         };
         playingSounds.push(soundClone);
     }
@@ -92,6 +125,8 @@ export function playSound(name, volume = 0.5, loop = false) {
         const index = playingSounds.indexOf(soundClone);
         if (index > -1 && !loop) { // Only remove from playingSounds if it's not looping BGM
             playingSounds.splice(index, 1);
+            // Return to pool even on error
+            returnAudioToPool(name, soundClone);
         }
     });
 }

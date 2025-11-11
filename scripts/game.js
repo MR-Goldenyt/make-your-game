@@ -1,6 +1,6 @@
 // scripts/game.js
 import { playerModels, enemyTypes, waves, explosionImg } from "./models.js";
-import { setTransform, aabb, createFpsCounter, getFpsCap } from "./utils.js"; // ← no debounce import
+import { setTransform, aabb, createFpsCounter, getFpsCap, SpatialGrid, distanceSquared } from "./utils.js"; // ← no debounce import
 import {
   setupInput,
   isLeft,
@@ -82,6 +82,44 @@ export function createGame({
   const enemies = [];
   const playerBullets = [];
   const enemyBullets = [];
+
+  // ─────────────────────────────────────────────────────────
+  // SPATIAL GRID for optimized collision detection
+  // ─────────────────────────────────────────────────────────
+  let spatialGrid = new SpatialGrid(window.innerWidth, window.innerHeight, 150);
+
+  // ─────────────────────────────────────────────────────────
+  // OBJECT POOLS to reduce GC pressure
+  // ─────────────────────────────────────────────────────────
+  const bulletPool = [];
+  const explosionPool = [];
+  const MAX_POOL_SIZE = 100;
+
+  function getBulletFromPool() {
+    return bulletPool.pop() || null;
+  }
+
+  function returnBulletToPool(bullet) {
+    if (bulletPool.length < MAX_POOL_SIZE) {
+      bullet.el.style.display = 'none';
+      bulletPool.push(bullet);
+    } else {
+      bullet.el.remove();
+    }
+  }
+
+  function getExplosionFromPool() {
+    return explosionPool.pop() || null;
+  }
+
+  function returnExplosionToPool(explosion) {
+    if (explosionPool.length < MAX_POOL_SIZE) {
+      explosion.style.display = 'none';
+      explosionPool.push(explosion);
+    } else {
+      explosion.remove();
+    }
+  }
 
   // ─────────────────────────────────────────────────────────
   // ROOT / LAYOUT
@@ -204,19 +242,26 @@ export function createGame({
     countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
   }
 
-  // ======= EXPLOSION (transform) =======
+  // ======= EXPLOSION (transform) with object pooling =======
   function createExplosion(x, y, size = 64) {
-    const explosion = document.createElement("img");
-    explosion.src = explosionImg;
-    explosion.style.position = "absolute";
+    let explosion = getExplosionFromPool();
+    
+    if (!explosion) {
+      explosion = document.createElement("img");
+      explosion.src = explosionImg;
+      explosion.style.position = "absolute";
+      explosion.style.pointerEvents = "none";
+      explosion.style.zIndex = "2";
+      explosion.style.willChange = "transform";
+      root.appendChild(explosion);
+    }
+    
+    explosion.style.display = "block";
     explosion.style.width = `${size}px`;
     explosion.style.height = `${size}px`;
-    explosion.style.pointerEvents = "none";
-    explosion.style.zIndex = "2";
-    explosion.style.willChange = "transform";
-    root.appendChild(explosion);
     setTransform(explosion, x - size / 2, y - size / 2);
-    setT(() => explosion.remove(), 700);
+    
+    setT(() => returnExplosionToPool(explosion), 700);
   }
 
   // ======= GAME OVER / DEATH HELPERS =======
@@ -559,28 +604,44 @@ export function createGame({
       bh = scaleValue(16);
     const speed = scaleValue(10);
 
-    const el = document.createElement("img");
-    el.src = projectileImage;
-    el.className = "bullet entity";
-    el.style.position = "absolute";
-    el.style.width = `${bw}px`;
-    el.style.height = `${bh}px`;
-    el.style.zIndex = "1";
-    el.style.willChange = "transform";
-    root.appendChild(el);
+    let b = getBulletFromPool();
+    
+    if (b) {
+      // Reuse pooled bullet
+      b.el.style.display = "block";
+      b.el.src = projectileImage;
+      b.x = originX - bw / 2;
+      b.y = originY - bh / 2;
+      b.w = bw;
+      b.h = bh;
+      b.vx = Math.cos(angleRad) * speed;
+      b.vy = Math.sin(angleRad) * speed;
+      b.rot = rotDeg;
+    } else {
+      // Create new bullet
+      const el = document.createElement("img");
+      el.src = projectileImage;
+      el.className = "bullet entity";
+      el.style.position = "absolute";
+      el.style.width = `${bw}px`;
+      el.style.height = `${bh}px`;
+      el.style.zIndex = "1";
+      el.style.willChange = "transform";
+      root.appendChild(el);
 
-    const b = {
-      el,
-      x: originX - bw / 2,
-      y: originY - bh / 2,
-      w: bw,
-      h: bh,
-      vx: Math.cos(angleRad) * speed,
-      vy: Math.sin(angleRad) * speed,
-      rot: rotDeg,
-    };
+      b = {
+        el,
+        x: originX - bw / 2,
+        y: originY - bh / 2,
+        w: bw,
+        h: bh,
+        vx: Math.cos(angleRad) * speed,
+        vy: Math.sin(angleRad) * speed,
+        rot: rotDeg,
+      };
+    }
 
-    el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     playerBullets.push(b);
     return b;
   }
@@ -594,30 +655,46 @@ export function createGame({
       bh = scaleValue(12);
     const speed = scaleValue(5);
 
-    const el = document.createElement("img");
-    el.src = "./assets/entities/projectiles/pellet.png";
-    el.className = "bullet entity";
-    el.style.position = "absolute";
-    el.style.width = `${bw}px`;
-    el.style.height = `${bh}px`;
-    el.style.zIndex = "0";
-    el.style.willChange = "transform";
-    root.appendChild(el);
-
     const rotDeg = angleRad * (180 / Math.PI) + 90;
 
-    const b = {
-      el,
-      x: originX - bw / 2,
-      y: originY - bh / 2,
-      w: bw,
-      h: bh,
-      vx: Math.cos(angleRad) * speed,
-      vy: Math.sin(angleRad) * speed,
-      rot: rotDeg,
-    };
+    let b = getBulletFromPool();
+    
+    if (b) {
+      // Reuse pooled bullet
+      b.el.style.display = "block";
+      b.el.src = "./assets/entities/projectiles/pellet.png";
+      b.x = originX - bw / 2;
+      b.y = originY - bh / 2;
+      b.w = bw;
+      b.h = bh;
+      b.vx = Math.cos(angleRad) * speed;
+      b.vy = Math.sin(angleRad) * speed;
+      b.rot = rotDeg;
+    } else {
+      // Create new bullet
+      const el = document.createElement("img");
+      el.src = "./assets/entities/projectiles/pellet.png";
+      el.className = "bullet entity";
+      el.style.position = "absolute";
+      el.style.width = `${bw}px`;
+      el.style.height = `${bh}px`;
+      el.style.zIndex = "0";
+      el.style.willChange = "transform";
+      root.appendChild(el);
 
-    el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+      b = {
+        el,
+        x: originX - bw / 2,
+        y: originY - bh / 2,
+        w: bw,
+        h: bh,
+        vx: Math.cos(angleRad) * speed,
+        vy: Math.sin(angleRad) * speed,
+        rot: rotDeg,
+      };
+    }
+
+    b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     enemyBullets.push(b);
 
     const now = performance.now();
@@ -773,15 +850,15 @@ export function createGame({
       // player.update now takes (scale) to move in a framerate-independent way
       player.update(frameScale);
 
-      // enemies: pass now and scale
+      // enemies: pass now and scale (optimized loop)
       const MAX_WRAPS = 5; // Define the limit
-      for (let i = enemies.length - 1; i >= 0; i--) {
+      const enemyCount = enemies.length;
+      for (let i = enemyCount - 1; i >= 0; i--) {
         const e = enemies[i];
         e.update(now, frameScale);
         e.wrap();
         if (e.wrapCounter >= MAX_WRAPS) {
           e.removeSelf();
-          continue;
         }
       }
 
@@ -796,7 +873,7 @@ export function createGame({
           b.x > window.innerWidth + 20 ||
           b.y > window.innerHeight + 20
         ) {
-          b.el.remove();
+          returnBulletToPool(b);
           playerBullets.splice(i, 1);
         }
       }
@@ -811,12 +888,12 @@ export function createGame({
           b.x > window.innerWidth + 20 ||
           b.y > window.innerHeight + 20
         ) {
-          b.el.remove();
+          returnBulletToPool(b);
           enemyBullets.splice(i, 1);
         }
       }
 
-      // ----- COLLISIONS -----
+      // ----- COLLISIONS (Optimized with Spatial Grid) -----
       const hitFlash = () => {
         if (!player.alive) return;
         player.el.style.opacity = "0.4";
@@ -827,36 +904,47 @@ export function createGame({
         }, 200);
       };
 
-      // Player ↔ Enemies
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        if (aabb(player, e) && player.alive) {
-          e.removeSelf();
-          lives--;
-          updateHearts();
-          playSound("playerHit", 0.5);
-          if (lives <= 0) {
-            createExplosion(
-              player.x + player.w / 2,
-              player.y + player.h / 2,
-              100
-            );
-            killPlayer();
-            gameOver();
-            return;
-          } else hitFlash();
+      // Build spatial grid for this frame
+      spatialGrid.clear();
+      for (const e of enemies) {
+        spatialGrid.insert(e);
+      }
+
+      // Player ↔ Enemies (use spatial grid)
+      if (player.alive) {
+        const nearbyEnemies = spatialGrid.query(player);
+        for (let i = nearbyEnemies.length - 1; i >= 0; i--) {
+          const e = nearbyEnemies[i];
+          if (aabb(player, e)) {
+            e.removeSelf();
+            lives--;
+            updateHearts();
+            playSound("playerHit", 0.5);
+            if (lives <= 0) {
+              createExplosion(
+                player.x + player.w / 2,
+                player.y + player.h / 2,
+                100
+              );
+              killPlayer();
+              gameOver();
+              return;
+            } else hitFlash();
+          }
         }
       }
 
-      // PlayerBullets ↔ Enemies
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        for (let j = playerBullets.length - 1; j >= 0; j--) {
-          const b = playerBullets[j];
+      // PlayerBullets ↔ Enemies (use spatial grid)
+      for (let j = playerBullets.length - 1; j >= 0; j--) {
+        const b = playerBullets[j];
+        const nearbyEnemies = spatialGrid.query(b);
+        
+        for (let i = nearbyEnemies.length - 1; i >= 0; i--) {
+          const e = nearbyEnemies[i];
           if (aabb(b, e)) {
             createExplosion(e.x + e.w / 2, e.y + e.h / 2, scaleValue(64));
             e.removeSelf();
-            b.el.remove();
+            returnBulletToPool(b);
             playerBullets.splice(j, 1);
             score += 10;
             scoreEl.textContent = `Score: ${score}`;
@@ -866,25 +954,27 @@ export function createGame({
         }
       }
 
-      // EnemyBullets ↔ Player
-      for (let i = enemyBullets.length - 1; i >= 0; i--) {
-        const b = enemyBullets[i];
-        if (player.alive && aabb(b, player)) {
-          b.el.remove();
-          enemyBullets.splice(i, 1);
-          lives--;
-          updateHearts();
-          playSound("playerHit", 0.5);
-          if (lives <= 0) {
-            createExplosion(
-              player.x + player.w / 2,
-              player.y + player.h / 2,
-              100
-            );
-            killPlayer();
-            gameOver();
-            return;
-          } else hitFlash();
+      // EnemyBullets ↔ Player (direct check, only one player)
+      if (player.alive) {
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const b = enemyBullets[i];
+          if (aabb(b, player)) {
+            returnBulletToPool(b);
+            enemyBullets.splice(i, 1);
+            lives--;
+            updateHearts();
+            playSound("playerHit", 0.5);
+            if (lives <= 0) {
+              createExplosion(
+                player.x + player.w / 2,
+                player.y + player.h / 2,
+                100
+              );
+              killPlayer();
+              gameOver();
+              return;
+            } else hitFlash();
+          }
         }
       }
 
@@ -903,13 +993,27 @@ export function createGame({
       accumulatedTime -= frameDuration;
     }
 
-    // ----- RENDER -----
+    // ----- RENDER (Batched for better performance) -----
+    // Batch all transform updates together to minimize layout thrashing
     player.render();
-    for (const e of enemies) e.render();
-    for (const b of playerBullets) {
+    
+    // Render enemies
+    const enemyCount = enemies.length;
+    for (let i = 0; i < enemyCount; i++) {
+      enemies[i].render();
+    }
+    
+    // Render player bullets
+    const playerBulletCount = playerBullets.length;
+    for (let i = 0; i < playerBulletCount; i++) {
+      const b = playerBullets[i];
       b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     }
-    for (const b of enemyBullets) {
+    
+    // Render enemy bullets
+    const enemyBulletCount = enemyBullets.length;
+    for (let i = 0; i < enemyBulletCount; i++) {
+      const b = enemyBullets[i];
       b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     }
 
@@ -1013,6 +1117,9 @@ export function createGame({
     lastWidth = newWidth;
     lastHeight = newHeight;
 
+    // Recreate spatial grid with new dimensions
+    spatialGrid = new SpatialGrid(newWidth, newHeight, 150);
+
     resizeTopBar();
     resizeGameArea();
     resizeCountdown();
@@ -1076,7 +1183,6 @@ export function createGame({
     }
 
     // Clear wave + match timers
-    clearWaveTimer();
     pauseMatchTimer();
 
     // Remove DOM
@@ -1086,6 +1192,18 @@ export function createGame({
     try {
       topBar.remove();
     } catch {}
+
+    // Clear object pools
+    bulletPool.splice(0).forEach((b) => {
+      try {
+        b.el.remove();
+      } catch {}
+    });
+    explosionPool.splice(0).forEach((exp) => {
+      try {
+        exp.remove();
+      } catch {}
+    });
 
     // Remove entities safely
     enemies.splice(0).forEach((e) => {
@@ -1103,6 +1221,9 @@ export function createGame({
         b.el.remove();
       } catch {}
     });
+
+    // Clear spatial grid
+    spatialGrid.clear();
   }
 
   return { teardown };

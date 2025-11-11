@@ -28,6 +28,84 @@ export function aabb(a, b) {
 }
 
 /**
+ * Fast distance squared check (avoids sqrt for performance).
+ * Use for proximity checks before doing expensive operations.
+ */
+export function distanceSquared(x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  return dx * dx + dy * dy;
+}
+
+/**
+ * Check if point/entity is within a radius (squared for performance).
+ */
+export function withinRadius(x1, y1, x2, y2, radiusSquared) {
+  return distanceSquared(x1, y1, x2, y2) <= radiusSquared;
+}
+
+/**
+ * Simple spatial grid for collision detection optimization.
+ * Reduces collision checks from O(n²) to O(n) in most cases.
+ */
+export class SpatialGrid {
+  constructor(width, height, cellSize = 100) {
+    this.width = width;
+    this.height = height;
+    this.cellSize = cellSize;
+    this.cols = Math.ceil(width / cellSize);
+    this.rows = Math.ceil(height / cellSize);
+    this.cells = new Map();
+  }
+
+  clear() {
+    this.cells.clear();
+  }
+
+  _hash(col, row) {
+    return row * this.cols + col;
+  }
+
+  insert(entity) {
+    const minCol = Math.max(0, Math.floor(entity.x / this.cellSize));
+    const maxCol = Math.min(this.cols - 1, Math.floor((entity.x + entity.w) / this.cellSize));
+    const minRow = Math.max(0, Math.floor(entity.y / this.cellSize));
+    const maxRow = Math.min(this.rows - 1, Math.floor((entity.y + entity.h) / this.cellSize));
+
+    for (let row = minRow; row <= maxRow; row++) {
+      for (let col = minCol; col <= maxCol; col++) {
+        const hash = this._hash(col, row);
+        if (!this.cells.has(hash)) {
+          this.cells.set(hash, []);
+        }
+        this.cells.get(hash).push(entity);
+      }
+    }
+  }
+
+  query(entity) {
+    const minCol = Math.max(0, Math.floor(entity.x / this.cellSize));
+    const maxCol = Math.min(this.cols - 1, Math.floor((entity.x + entity.w) / this.cellSize));
+    const minRow = Math.max(0, Math.floor(entity.y / this.cellSize));
+    const maxRow = Math.min(this.rows - 1, Math.floor((entity.y + entity.h) / this.cellSize));
+
+    const results = new Set();
+    for (let row = minRow; row <= maxRow; row++) {
+      for (let col = minCol; col <= maxCol; col++) {
+        const hash = this._hash(col, row);
+        const cell = this.cells.get(hash);
+        if (cell) {
+          for (const e of cell) {
+            results.add(e);
+          }
+        }
+      }
+    }
+    return Array.from(results);
+  }
+}
+
+/**
  * Lightweight FPS meter with short-window smoothing.
  * const fps = createFpsMeter(500); // sample every 500ms
  * fps.tick(); // call once per frame; returns smoothed FPS

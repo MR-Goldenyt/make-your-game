@@ -73,16 +73,19 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     localStorage.setItem(SELECTED_PLAYER_KEY, selectedPlayer);
     updateAsterisk(selectedPlayer);
 
-    // --- Hover/focus info panel ---
+    // --- Hover/focus info panel (optimized) ---
     function updateInfo(btn) {
         const name = btn.dataset.player;
-        info.innerHTML = `<h2>${name}</h2><p>${descriptions[name]}</p>`;
+        const desc = descriptions[name];
+        // Use textContent for better performance when possible
+        info.innerHTML = `<h2>${name}</h2><p>${desc}</p>`;
         updateAsterisk(selectedPlayer);
     }
 
     shipButtons.forEach(btn => {
-        btn.addEventListener('mouseenter', () => updateInfo(btn));
-        btn.addEventListener('focus', () => updateInfo(btn));
+        const updateHandler = () => updateInfo(btn);
+        btn.addEventListener('mouseenter', updateHandler, { passive: true });
+        btn.addEventListener('focus', updateHandler, { passive: true });
     });
 
     // --- Handle selection for mouse & keyboard ---
