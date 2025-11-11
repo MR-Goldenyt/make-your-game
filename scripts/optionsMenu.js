@@ -1,4 +1,3 @@
-// scripts/optionsMenu.js
 const optionsMenu_KEY = 'optionsMenuLastFocus';
 
 export function createOptionsMenu(onBack) {
@@ -42,10 +41,6 @@ export function createOptionsMenu(onBack) {
             <label for="bgmVolume">BGM Volume</label>
             <input type="range" id="bgmVolume" min="0" max="100">
           </div>
-          <div class="option-row" id="rowGUIScale" style="display:flex;flex-direction:column;align-items:center;gap:8px;">
-            <label for="guiScale">GUI Scale</label>
-            <input type="range" id="guiScale" min="20" max="100">
-          </div>
           <div class="option-row" id="fpsOption" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 0;">
             <span style="color:#fff;">FPS Cap</span>
             <button id="fpsLeft" style="width:24px;height:24px;">◀</button>
@@ -69,8 +64,7 @@ export function createOptionsMenu(onBack) {
   const sliders = [
     { id: 'generalVolume', key: 'volumeGeneral', rowId: 'rowGeneral', label: 'Master Volume', description: 'Controls the overall game volume for music, sound effects, and UI audio.' },
     { id: 'effectsVolume', key: 'volumeEffects', rowId: 'rowEffects', label: 'Effects Volume', description: 'Adjust the volume of sound effects like explosions, lasers, and UI clicks.' },
-    { id: 'bgmVolume', key: 'volumeBGM', rowId: 'rowBGM', label: 'BGM Volume', description: 'Controls the volume of background music only.' },
-    { id: 'guiScale', key: 'guiScale', rowId: 'rowGUIScale', label: 'GUI Scale', description: 'Adjust the size of the user interface.' }
+    { id: 'bgmVolume', key: 'volumeBGM', rowId: 'rowBGM', label: 'BGM Volume', description: 'Controls the volume of background music only.' }
   ];
 
   sliders.forEach(({ id, key, rowId, label, description }) => {
@@ -92,13 +86,11 @@ export function createOptionsMenu(onBack) {
   });
 
   // --- FPS CAP ---
-  // Available FPS options
   const fpsValues = [60, 75, 120, 144, 165, 240, 300, 360];
   let monitorRefreshRate = 60; // fallback
   let frames = 0;
   let lastTime = performance.now();
 
-  // Elements
   const fpsRow = root.querySelector('#fpsOption');
   const fpsValueEl = root.querySelector('#fpsValue');
   const fpsLeft = root.querySelector('#fpsLeft');
@@ -109,13 +101,11 @@ export function createOptionsMenu(onBack) {
 
   fpsValueEl.textContent = savedFps; // Always display immediately
 
-  // Current allowed FPS (initial assumption)
   let currentFpsValues = fpsValues.filter(fps => fps <= monitorRefreshRate);
   let currentFpsIndex = currentFpsValues.includes(savedFps)
     ? currentFpsValues.indexOf(savedFps)
     : currentFpsValues.length - 1;
 
-  // Save + update UI
   function updateFpsDisplay() {
     const fps = currentFpsValues[currentFpsIndex];
     fpsValueEl.textContent = fps;
@@ -124,15 +114,12 @@ export function createOptionsMenu(onBack) {
     window.dispatchEvent(new CustomEvent('settings:fpsCap', { detail: { fps } }));
   }
 
-  // Change FPS with buttons/keys
   function changeFps(delta) {
     currentFpsIndex = (currentFpsIndex + delta + currentFpsValues.length) % currentFpsValues.length;
     updateFpsDisplay();
   }
 
-  // Refresh‑rate detection loop (safe version)
   function detectRefreshRate() {
-    // Skip when hidden (e.g., alt‑tab)
     if (document.visibilityState === 'visible') {
       frames++;
       const now = performance.now();
@@ -141,14 +128,13 @@ export function createOptionsMenu(onBack) {
       if (elapsed >= 1000) {
         const measured = Math.round(frames / (elapsed / 1000));
 
-        // Only update if value is sane (between 30–1000 Hz)
         if (measured >= 30 && measured <= 1000) {
           monitorRefreshRate = measured;
           const allowed = fpsValues.filter(fps => fps <= monitorRefreshRate);
 
           // If saved FPS is invalid, reset to 60 or closest allowed
           if (!allowed.includes(savedFps)) {
-            savedFps = 60; // default fallback
+            savedFps = 60; 
             if (!allowed.includes(savedFps)) {
               // pick the highest allowed FPS ≤ monitor refresh
               savedFps = allowed[allowed.length - 1];
@@ -170,7 +156,6 @@ export function createOptionsMenu(onBack) {
   requestAnimationFrame(detectRefreshRate);
 
 
-  // Attach button/key events
   fpsLeft.addEventListener('click', () => changeFps(-1));
   fpsRight.addEventListener('click', () => changeFps(1));
   fpsRow.addEventListener('keydown', (e) => {
@@ -178,7 +163,6 @@ export function createOptionsMenu(onBack) {
     else if (e.key === 'ArrowRight') { changeFps(1); e.preventDefault(); }
   });
 
-  // Hover info
   fpsRow.addEventListener('mouseenter', () => info.innerHTML = `<h2>FPS Cap</h2><p>Limits the maximum frames per second. Choose higher for smoother gameplay or lower to save performance.</p><p style="margin-top:4px;font-size:0.85em;color:#aaa;">Only FPS <= your monitor's refresh rate are shown</p>`);
   fpsRow.addEventListener('focus', () => info.innerHTML = `<h2>FPS Cap</h2><p>Limits the maximum frames per second. Choose higher for smoother gameplay or lower to save performance.</p><p style="margin-top:4px;font-size:0.85em;color:#aaa;">Only FPS <= your monitor's refresh rate are shown</p>`);
 
@@ -186,11 +170,9 @@ export function createOptionsMenu(onBack) {
   fpsLeft.tabIndex = -1;
   fpsRight.tabIndex = -1;
 
-  // --- BACK BUTTON ---
   const btnBack = root.querySelector('#btnBack');
   btnBack.addEventListener('click', () => { wrapper.remove(); onBack?.(); });
 
-  // --- FOCUS AND HOVER LOGIC ---
   const focusableOptions = sliders.map(s => root.querySelector(`#${s.rowId}`)).concat([fpsRow]);
   const allFocusables = focusableOptions.concat([btnBack]);
   let keyboardIdx = parseInt(localStorage.getItem(optionsMenu_KEY)) ?? 0;
@@ -209,10 +191,8 @@ export function createOptionsMenu(onBack) {
   btnBack.addEventListener('mouseleave', () => btnBack.classList.remove('active'));
 
   function focusOption(next) {
-    // Remove active from all
     allFocusables.forEach(f => f.classList.remove('active'));
 
-    // Wrap around all focusables
     if (next < 0) next = allFocusables.length - 1;
     else if (next >= allFocusables.length) next = 0;
 
@@ -220,7 +200,6 @@ export function createOptionsMenu(onBack) {
     el.classList.add('active');
     el.focus();
 
-    // Update keyboardIdx only for sliders + FPS
     if (focusableOptions.includes(el)) {
       keyboardIdx = focusableOptions.indexOf(el);
       localStorage.setItem(optionsMenu_KEY, keyboardIdx);

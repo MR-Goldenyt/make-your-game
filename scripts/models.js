@@ -26,7 +26,7 @@ export const enemyTypes = [
         width: 40,
         height: 40,
         speed: 2,
-        behavior: 'straight', // simple linear movement
+        behavior: 'straight', 
     },
     {
         name: 'fast',
@@ -51,7 +51,7 @@ export const enemyTypes = [
         height: 45,
         speed: 1.5,
         behavior: 'straight',
-        ability: 'shoot', // shoots bullets at player
+        ability: 'shoot',
         shootCooldown: 2000,
     },
     {
@@ -60,7 +60,7 @@ export const enemyTypes = [
         width: 40,
         height: 40,
         speed: 3,
-        behavior: 'chase', // follows the player
+        behavior: 'chase', 
     },
 ];
 

@@ -51,7 +51,7 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     const btnBack = root.querySelector('#btnBack');
     const info = root.querySelector('#playerInfo');
 
-    const shipButtons = [btnNova, btnBlaze, btnBlink]; // Only ships track last focus
+    const shipButtons = [btnNova, btnBlaze, btnBlink]; 
     const allButtons = [...shipButtons, btnBack];
 
     const descriptions = {
@@ -73,7 +73,6 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     localStorage.setItem(SELECTED_PLAYER_KEY, selectedPlayer);
     updateAsterisk(selectedPlayer);
 
-    // --- Hover/focus info panel ---
     function updateInfo(btn) {
         const name = btn.dataset.player;
         info.innerHTML = `<h2>${name}</h2><p>${descriptions[name]}</p>`;
@@ -85,18 +84,16 @@ export function createPlayerSelectMenu(onSelect, onBack) {
         btn.addEventListener('focus', () => updateInfo(btn));
     });
 
-    // --- Handle selection for mouse & keyboard ---
+    // === Handle selection for mouse & keyboard ===
     function selectShip(btn) {
         const name = btn.dataset.player;
         selectedPlayer = name;
         localStorage.setItem(SELECTED_PLAYER_KEY, name);
         updateAsterisk(name);
 
-        // Update last-focused index only for ship buttons
         const idx = shipButtons.indexOf(btn);
         if (idx !== -1) localStorage.setItem(playerMenu_KEY, idx);
 
-        // Apply focus after current stack to ensure it sticks
         setTimeout(() => {
             btn.focus();
             updateInfo(btn);
@@ -111,13 +108,11 @@ export function createPlayerSelectMenu(onSelect, onBack) {
         });
     });
 
-    // --- Back button ---
     btnBack.addEventListener('click', () => {
         wrapper.remove();
         onBack?.();
     });
 
-    // --- Keyboard navigation with Shift+Tab ---
     let i = parseInt(localStorage.getItem(playerMenu_KEY)) || 0;
 
     function focusBtn(idx) {
@@ -131,7 +126,7 @@ export function createPlayerSelectMenu(onSelect, onBack) {
 
         if (k === 'enter') {
             e.preventDefault();
-            document.activeElement.click(); // Will call selectShip for ships
+            document.activeElement.click(); 
         } else if (k === 'arrowdown' || (k === 'tab' && !e.shiftKey)) {
             e.preventDefault();
             i = focusBtn(i + 1);
@@ -141,6 +136,5 @@ export function createPlayerSelectMenu(onSelect, onBack) {
         }
     });
 
-    // Initial focus on last-focused ship or default 0
     setTimeout(() => focusBtn(i), 0);
 }

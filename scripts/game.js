@@ -1,6 +1,5 @@
-// scripts/game.js
 import { playerModels, enemyTypes, waves, explosionImg } from "./models.js";
-import { setTransform, aabb, createFpsCounter, getFpsCap } from "./utils.js"; // ← no debounce import
+import { setTransform, aabb, createFpsCounter, getFpsCap } from "./utils.js"; 
 import {
   setupInput,
   isLeft,
@@ -17,7 +16,6 @@ import {
   stopBGM,
 } from "./audio.js";
 
-// ======= Small local debounce (avoids import crash) =======
 function debounce(fn, wait = 150) {
   let t = null;
   return (...args) => {
@@ -26,16 +24,12 @@ function debounce(fn, wait = 150) {
   };
 }
 
-// Build a fresh game instance each time.
 export function createGame({
   root = document.getElementById("gameArea"),
 } = {}) {
-  // ─────────────────────────────────────────────────────────
-  // Instance state / utilities
-  // ─────────────────────────────────────────────────────────
   let rafId = null;
-  let timers = []; // { kind: 'to'|'iv', id }
-  const listeners = []; // { target, type, fn, opts }
+  let timers = []; 
+  const listeners = []; 
 
   const addListener = (target, type, fn, opts) => {
     target.addEventListener(type, fn, opts);
@@ -52,18 +46,12 @@ export function createGame({
     return id;
   };
 
-  // ─────────────────────────────────────────────────────────
-  // Input bootstrap per instance
-  // ─────────────────────────────────────────────────────────
-  setupInput(); // Arrow↔WASD, prevent scroll on arrows/space
+  setupInput(); 
 
-  // ─────────────────────────────────────────────────────────
-  // STATE (instance-scoped)
-  // ─────────────────────────────────────────────────────────
   let lastWidth = window.innerWidth;
   let lastHeight = window.innerHeight;
 
-  let gamePaused = true; // internal pause until countdown finishes
+  let gamePaused = true; 
   let gameStarted = false;
   let currentWave = 0;
   let score = 0;
@@ -83,10 +71,7 @@ export function createGame({
   const playerBullets = [];
   const enemyBullets = [];
 
-  // ─────────────────────────────────────────────────────────
-  // ROOT / LAYOUT
-  // ─────────────────────────────────────────────────────────
-  root.replaceChildren(); // start clean
+  root.replaceChildren(); 
   root.style.position = "relative";
   root.style.width = "100%";
   root.style.height = "100%";
@@ -165,7 +150,6 @@ export function createGame({
     snapTolerance: 1,
   });
 
-  // SIZING HELPERS
   function resizeTopBar() {
     const height = window.innerHeight * 0.06 * gameScale;
     topBar.style.height = `${height}px`;
@@ -204,7 +188,7 @@ export function createGame({
     countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
   }
 
-  // ======= EXPLOSION (transform) =======
+  // ======= EXPLOSION =======
   function createExplosion(x, y, size = 64) {
     const explosion = document.createElement("img");
     explosion.src = explosionImg;
@@ -242,15 +226,12 @@ export function createGame({
     pauseMatchTimer();
     stopBGM();
 
-    // Dynamically import the endGameMenu and show it
     import("./endGameMenu.js").then((mod) => {
       mod.createEndGameMenu({
         score,
         win,
         onReturnToMenu: () => {
-          // Remove game area, show main menu
           document.getElementById("gameArea")?.replaceChildren();
-          // Show main menu (assume showMenu is globally available or reload)
           if (window.location && typeof window.location.reload === "function") {
             window.location.reload();
           }
@@ -265,7 +246,6 @@ export function createGame({
     }
   }
 
-  // ======= PLAYER =======
   class Player {
     constructor(imagePowered, imageNoPower, imageProjectile) {
       this.w = scaleValue(50);
@@ -372,10 +352,8 @@ export function createGame({
       playSound("playerShoot", 0.2);
     }
 
-    // NOTE: accepts scale (multiplier compared to 60fps baseline)
     update(scale = 1) {
       if (!this.alive) return;
-      // apply velocity scaled so movement is frame-rate independent
       this.x += this.vx * scale;
       this.y += this.vy * scale;
       this.wrap();
@@ -397,7 +375,6 @@ export function createGame({
     }
   }
 
-  // ======= ENTITIES ARRAYS / PLAYER INSTANCE =======
   const selectedName = localStorage.getItem("playerSelectedShip") || "Nova";
   const model = playerModels.find((m) => m.name === selectedName);
 
@@ -407,7 +384,6 @@ export function createGame({
     model.projectile
   );
 
-  // -------- Factories: numeric models from the start --------
   function createEnemy(type) {
     const w = scaleValue(type.width);
     const h = scaleValue(type.height);
@@ -457,7 +433,6 @@ export function createGame({
       zigzagCounter: 0,
       lastShot: 0,
       wrapCounter: 0,
-      // NOTE: update accepts (nowMs, scale) where scale is multiplier vs 60fps baseline
       update(nowMs, scale = 1) {
         switch (this.type.behavior) {
           case "straight":
@@ -482,7 +457,6 @@ export function createGame({
           }
         }
 
-        // apply velocities using the same scale multiplier as player
         this.x += this.vx * scale;
         this.y += this.vy * scale;
 
@@ -519,7 +493,6 @@ export function createGame({
         const h = window.innerHeight;
         let wrapped = false;
 
-        // X-axis wrap
         if (this.x > w) {
           this.x = -this.w;
           wrapped = true;
@@ -528,7 +501,6 @@ export function createGame({
           wrapped = true;
         }
 
-        // Y-axis wrap
         if (this.y > h) {
           this.y = -this.h;
           wrapped = true;
@@ -537,7 +509,6 @@ export function createGame({
           wrapped = true;
         }
 
-        // Only count a wrap if a boundary was actually crossed
         if (wrapped) {
           this.wrapCounter++;
         }
@@ -585,7 +556,6 @@ export function createGame({
     return b;
   }
 
-  // Rate-limiting for enemy shooting sound (shared state for rate limiting)
   let lastEnemyShootSoundTime = 0;
   const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50;
 
@@ -648,12 +618,11 @@ export function createGame({
 
     if (!isSpawningNextWave) {
       isSpawningNextWave = true;
-      // START the delay by setting the full time required
       waveDelayRemainingMs = WAVE_DELAY_MS;
     }
   }
 
-  // ======= MATCH TIMER (pause-aware) =======
+  // ======= MATCH TIMER =======
   function startMatchTimer() {
     if (timerInterval) return;
     timerInterval = setI(() => {
@@ -687,19 +656,11 @@ export function createGame({
   let fpsCap = getFpsCap();
   const allowedFps = [60, 75, 120, 144, 165, 240, 300, 360];
   if (!allowedFps.includes(fpsCap)) {
-    // fallback to 60
     fpsCap = 60;
     localStorage.setItem('fpsCap', fpsCap);
   }
-  // uncomment if realtime fps update is needed
-  // window.addEventListener('settings:fpsCap', e => {
-  //   fpsCap = e.detail.fps;
-  // });
 
-  // We'll treat the existing velocity numbers as "per 60fps-frame" units to preserve
-  // behavior at the 60fps baseline. Then we compute a scale factor so movement is
-  // independent of the actual framerate.
-  const BASE_FRAME_MS = 1000 / 60; // baseline frame duration (60 fps)
+  const BASE_FRAME_MS = 1000 / 60; 
   let lastFrameTime = performance.now();
   let accumulatedTime = 0;
 
@@ -716,50 +677,34 @@ export function createGame({
 
     if (gamePaused) {
       if (countdownLastTick !== 0 && countdownStep < 4) {
-        // If countdown is active, update it
         updateCountdown(now, delta);
       }
-      // Whether countdown ran or not, we skip the main game simulation
       lastFrameTime = now;
       return;
     }
 
     if (isSpawningNextWave) {
-      // Only advance the timer if the game is NOT paused
       waveDelayRemainingMs -= delta;
 
       if (waveDelayRemainingMs <= 0) {
-        // Delay is over, spawn the next wave
         spawnWave(currentWave++);
-        isSpawningNextWave = false; // Reset flag
+        isSpawningNextWave = false;
         waveDelayRemainingMs = 0;
       }
     }
 
-    // accumulate time since last RAF
     lastFrameTime = now;
     accumulatedTime += delta;
 
-    // desired per-step frame duration (based on fpsCap)
     const frameDuration = 1000 / fpsCap;
 
-    // if not enough accumulated time to run a simulation step, bail out (we skip updates & render)
     if (accumulatedTime < frameDuration) {
-      // We still want a regular fps tick only when we actually render. Because we are skipping,
-      // do not tick fps here to avoid misleading low counts.
       return;
     }
 
-    // Convert frameDuration into a scale relative to the 60fps baseline.
-    // Example: if frameDuration = 16.666 -> scale = 1 (60fps baseline)
-    // If frameDuration = 33.333 (30fps cap) -> scale = 2 (positions move twice per simulation step)
     const frameScale = frameDuration / BASE_FRAME_MS;
 
-    // run fixed-step updates for each accumulated frame. This allows simulation to catch up
-    // if extra time has passed (we also cap dt per-step via the frameDuration logic).
     while (accumulatedTime >= frameDuration) {
-      // ----- INPUT -----
-      // keep exactly as before — input fires every simulation tick
       player.setDirection({
         w: isUp(),
         a: isLeft(),
@@ -769,12 +714,9 @@ export function createGame({
       if (isFire()) player.shoot();
       if (isBoost()) player.dash();
 
-      // ----- UPDATE -----
-      // player.update now takes (scale) to move in a framerate-independent way
       player.update(frameScale);
 
-      // enemies: pass now and scale
-      const MAX_WRAPS = 5; // Define the limit
+      const MAX_WRAPS = 5;
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         e.update(now, frameScale);
@@ -785,7 +727,6 @@ export function createGame({
         }
       }
 
-      // bullets: apply scaled movement
       for (let i = playerBullets.length - 1; i >= 0; i--) {
         const b = playerBullets[i];
         b.x += b.vx * frameScale;
@@ -816,7 +757,6 @@ export function createGame({
         }
       }
 
-      // ----- COLLISIONS -----
       const hitFlash = () => {
         if (!player.alive) return;
         player.el.style.opacity = "0.4";
@@ -827,7 +767,7 @@ export function createGame({
         }, 200);
       };
 
-      // Player ↔ Enemies
+      // Player <> Enemies
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         if (aabb(player, e) && player.alive) {
@@ -848,7 +788,7 @@ export function createGame({
         }
       }
 
-      // PlayerBullets ↔ Enemies
+      // PlayerBullets > Enemies
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         for (let j = playerBullets.length - 1; j >= 0; j--) {
@@ -866,7 +806,7 @@ export function createGame({
         }
       }
 
-      // EnemyBullets ↔ Player
+      // EnemyBullets > Player
       for (let i = enemyBullets.length - 1; i >= 0; i--) {
         const b = enemyBullets[i];
         if (player.alive && aabb(b, player)) {
@@ -903,7 +843,6 @@ export function createGame({
       accumulatedTime -= frameDuration;
     }
 
-    // ----- RENDER -----
     player.render();
     for (const e of enemies) e.render();
     for (const b of playerBullets) {
@@ -914,7 +853,6 @@ export function createGame({
     }
 
     // ----- FPS DISPLAY -----
-    // we tick fps when we render (so displayed FPS corresponds to actual renders)
     fps.frame(now, {
       onLabel: (val) => {
         fpsEl.textContent = `FPS: ${val}`;
@@ -923,16 +861,13 @@ export function createGame({
   }
 
   // ======= COUNTDOWN =======
-
   let countdownStep = 0;
   let countdownRemainingMs = 1000;
   let countdownLastTick = 0;
 
   function startCountdown() {
-    // Only run if not already started
     if (countdownLastTick !== 0) return;
 
-    // Reset state for the start
     countdownStep = 0;
     countdownRemainingMs = 1000;
     countdownEl.style.opacity = "1";
@@ -941,16 +876,14 @@ export function createGame({
     countdownEl.textContent = (3 - countdownStep).toString();
     countdownEl.style.color = colors[countdownStep];
 
-    // Set the first tick time to kick off the rAF logic
     countdownLastTick = performance.now();
 
     playSound("numberTick1", 0.3);
   }
 
   function updateCountdown(now, delta) {
-    if (countdownStep >= 4) return; // Already finished
+    if (countdownStep >= 4) return;
 
-    // Use delta time to make the countdown smooth and pause-aware
     countdownRemainingMs -= delta;
 
     if (countdownRemainingMs <= 0) {
@@ -959,13 +892,11 @@ export function createGame({
       const colors = ["red", "yellow", "green", "white"];
 
       if (countdownStep < 3) {
-        // COUNTDOWN: 3, 2, 1
         countdownEl.textContent = (3 - countdownStep).toString();
         countdownEl.style.color = colors[countdownStep];
-        countdownRemainingMs = 1000; // Reset for the next 1 second interval
+        countdownRemainingMs = 1000; 
         playSound("numberTick1", 0.5);
       } else if (countdownStep === 3) {
-        // GO! (Duration: 800ms fade)
         countdownEl.textContent = "GO!";
         countdownEl.style.color = colors[3];
         countdownEl.style.transition = "opacity 0.8s";
@@ -974,11 +905,9 @@ export function createGame({
         playSound("numberTick2", 0.3);
         playSound("bgmMain", 0.1, true);
       } else if (countdownStep === 4) {
-        // START GAME (After GO! fade is complete)
 
-        // Clean up countdown element
         countdownEl.style.display = "none";
-
+        //zzz
         // Reset player position and display
         player.x = window.innerWidth / 2 - player.w / 2;
         player.y = window.innerHeight - scaleValue(120);
@@ -986,12 +915,10 @@ export function createGame({
         player.noPowerEl.style.display = "block";
         player.alive = true;
 
-        // START THE GAME!
         gamePaused = false;
         resumeMatchTimer();
         checkAndSpawnNextWave();
 
-        // Signal that the countdown is finished
         countdownLastTick = 0;
       }
     }
@@ -1000,7 +927,7 @@ export function createGame({
   startCountdown();
   gameStarted = true;
 
-  // ======= RESIZE (debounced) =======
+  // ======= RESIZE =======
   const handleResize = () => {
     const newWidth = window.innerWidth;
     const newHeight = window.innerHeight;
@@ -1050,16 +977,11 @@ export function createGame({
   addListener(window, "resize", onResize);
 
   // ======= BOOT LOOP =======
-  // rafId = requestAnimationFrame(animate);
-
-  // Use setInterval for the game loop instead of requestAnimationFrame
-  const frameDuration = 1000 / fpsCap;
-  rafId = setInterval(() => animate(performance.now()), frameDuration);
+  rafId = requestAnimationFrame(animate);
 
   // ======= PUBLIC TEARDOWN =======
   function teardown() {
-    // if (rafId) cancelAnimationFrame(rafId);
-    if (rafId) clearInterval(rafId);
+    if (rafId) cancelAnimationFrame(rafId);
     rafId = null;
 
     timers.forEach((t) =>
@@ -1080,11 +1002,9 @@ export function createGame({
       flashTimeout = null;
     }
 
-    // Clear wave + match timers
     clearWaveTimer();
     pauseMatchTimer();
 
-    // Remove DOM
     try {
       root.replaceChildren();
     } catch { }
@@ -1092,7 +1012,6 @@ export function createGame({
       topBar.remove();
     } catch { }
 
-    // Remove entities safely
     enemies.splice(0).forEach((e) => {
       try {
         e.el.remove();

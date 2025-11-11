@@ -11,29 +11,17 @@ const SOUND_PATHS = {
     bgmMain: '/assets/entities/effects/background_music.mp3',
 };
 
-// --- Global volume variables (0.0 - 1.0) ---
 export let masterVolume = parseInt(localStorage.getItem('volumeGeneral') ?? 100) / 100;
 export let sfxVolume = parseInt(localStorage.getItem('volumeEffects') ?? 100) / 100;
 export let bgmVolume = parseInt(localStorage.getItem('volumeBGM') ?? 100) / 100;
 
-// array to store references to all active sound clones
 const playingSounds = [];
 
-// This object will store the pre-loaded Audio objects
 const loadedSounds = {};
 
-// Rate-limiting for enemy shooting sound (shared state for rate limiting)
-let lastEnemyShootSoundTime = 0;
-const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50; // in milliseconds
-
-// Variable to hold the single, persistent BGM Audio object
 let bgmAudioInstance = null;
 
 
-/**
- * Function to load all sounds when the game starts.
- * Should be called once at game initialization.
- */
 export function loadAllSounds() {
     for (const name in SOUND_PATHS) {
         if (SOUND_PATHS.hasOwnProperty(name)) {
@@ -52,29 +40,22 @@ export function playSound(name, volume = 0.5, loop = false) {
         return;
     }
 
-    // If it's BGM and it's already playing, do nothing, or if an instance exists, use it
     if (name === 'bgmMain' && bgmAudioInstance && !bgmAudioInstance.paused) {
         return;
     }
 
-    // Clone: Create a new instance
     const soundClone = audio.cloneNode();
 
-    // Set the loop property if requested
     soundClone.loop = loop;
 
-    // Apply volume multipliers
     const finalVolume = volume * masterVolume * (name === 'bgmMain' ? bgmVolume : sfxVolume);
     soundClone.volume = finalVolume;
 
-    // If this is the BGM, store the reference to control it later
     if (loop && name === 'bgmMain') {
         bgmAudioInstance = soundClone;
     }
-    // Adjust Volume
     soundClone.volume = finalVolume;
 
-    // We only track non-looping sounds for automatic cleanup.
     if (!loop) {
         soundClone.onended = () => {
             const index = playingSounds.indexOf(soundClone);
@@ -85,12 +66,9 @@ export function playSound(name, volume = 0.5, loop = false) {
         playingSounds.push(soundClone);
     }
 
-
-    // Play: Use .catch() to handle potential Autoplay Policy errors
     soundClone.play().catch(e => {
-        // If play fails (e.g., policy error), remove it from tracking
         const index = playingSounds.indexOf(soundClone);
-        if (index > -1 && !loop) { // Only remove from playingSounds if it's not looping BGM
+        if (index > -1 && !loop) { 
             playingSounds.splice(index, 1);
         }
     });
@@ -99,8 +77,8 @@ export function playSound(name, volume = 0.5, loop = false) {
 export function stopBGM() {
     if (bgmAudioInstance) {
         bgmAudioInstance.pause();
-        bgmAudioInstance.currentTime = 0; // Reset to start
-        bgmAudioInstance = null; // Clear the reference
+        bgmAudioInstance.currentTime = 0; 
+        bgmAudioInstance = null; 
     }
 }
 
@@ -119,26 +97,14 @@ export function resumeAllSounds() {
     if (bgmAudioInstance && bgmAudioInstance.paused) {
         bgmAudioInstance.play().catch(e => { });
     }
-    // Resume sound effects
     playingSounds.forEach(audio => {
         audio.play().catch(e => {
-            // Ignore or log error if play is blocked
         });
     });
 }
 
-export function playEnemyShootRateLimited(volume = 0.03) {
-    const now = performance.now();
-    if (now - lastEnemyShootSoundTime > ENEMY_SHOOT_SOUND_RATE_LIMIT) {
-        playSound('enemyShoot', volume);
-        lastEnemyShootSoundTime = now;
-    }
-}
-
-// --- Listen to options menu slider events ---
 window.addEventListener('settings:volumeGeneral', e => {
     masterVolume = e.detail.value / 100;
-    // Update all active sounds
     if (bgmAudioInstance) bgmAudioInstance.volume = bgmVolume * masterVolume;
     playingSounds.forEach(audio => audio.volume = sfxVolume * masterVolume);
 });
@@ -153,5 +119,4 @@ window.addEventListener('settings:volumeBGM', e => {
     if (bgmAudioInstance) bgmAudioInstance.volume = bgmVolume * masterVolume;
 });
 
-// Call loadAllSounds immediately so audio files are ready when needed
 loadAllSounds();

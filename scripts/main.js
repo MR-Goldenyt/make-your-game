@@ -1,8 +1,5 @@
 import { createMainMenu } from './mainMenu.js';
 
-// ------------------------------
-// Pause controller (global)
-// ------------------------------
 (function initCosmoPause() {
   const po = () => document.getElementById('pauseOverlay');
   let paused = false;
@@ -29,23 +26,19 @@ import { createMainMenu } from './mainMenu.js';
     else el.removeAttribute('data-show');
   }
 
-  // expose a small API
   const api = {
     isPaused: () => paused,
     setPaused: (next) => {
       if (paused === next) return;
       paused = !!next;
       renderOverlay();
-      // Tell the game loop about the change
       window.dispatchEvent(new CustomEvent('game:pause', { detail: { paused } }));
     },
     toggle: () => api.setPaused(!paused),
   };
 
-  // create / merge into window.cosmo
   window.cosmo = Object.assign(window.cosmo || {}, api);
 
-  // wire overlay buttons if present
   window.addEventListener('DOMContentLoaded', () => {
     const resumeBtn = document.getElementById('resumeBtn');
     const restartBtn = document.getElementById('restartBtn');
@@ -54,10 +47,8 @@ import { createMainMenu } from './mainMenu.js';
     const pauseButtons = [resumeBtn, restartBtn, menuBtn];
     let pauseIdx = 0;
 
-    // ✅ Continue: just unpause
     resumeBtn?.addEventListener('click', () => api.setPaused(false));
 
-    // ✅ Restart: cleanly restart a fresh game instance
     restartBtn?.addEventListener('click', async () => {
       try {
         api.setPaused(false);
@@ -68,7 +59,6 @@ import { createMainMenu } from './mainMenu.js';
       }
     });
 
-    // ✅ Main Menu: stop the game and show menu
     menuBtn?.addEventListener('click', async () => {
       // try {
       //   api.setPaused(true);
@@ -105,7 +95,6 @@ import { createMainMenu } from './mainMenu.js';
       });
     });
 
-    // Attach keydown to window for reliable event capture
     function pauseMenuKeyHandler(e) {
       if (!pauseOverlay || pauseOverlay.getAttribute('data-show') !== 'true') return;
       const k = e.key.toLowerCase();
@@ -122,7 +111,6 @@ import { createMainMenu } from './mainMenu.js';
     }
     window.addEventListener('keydown', pauseMenuKeyHandler);
 
-    // Focus overlay and first button when shown
     function tryFocusPause() {
       if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
         setTimeout(() => {
@@ -132,13 +120,11 @@ import { createMainMenu } from './mainMenu.js';
         }, 0);
       }
     }
-    // Observe pauseOverlay visibility
     const observer = new MutationObserver(tryFocusPause);
     if (pauseOverlay) {
       observer.observe(pauseOverlay, { attributes: true, attributeFilter: ['data-show'] });
     }
 
-    // Prevent tabbing out of overlay
     pauseButtons.forEach(btn => {
       btn.addEventListener('blur', () => {
         if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
@@ -150,32 +136,8 @@ import { createMainMenu } from './mainMenu.js';
         }
       });
     });
-
-    // Always refocus overlay if user tries to tab out
-    pauseButtons.forEach(btn => {
-      btn.addEventListener('blur', () => {
-        if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
-          setTimeout(() => {
-            if (!pauseButtons.some(b => b === document.activeElement)) {
-              enablePauseOverlayFocus();
-            }
-          }, 0);
-        }
-      });
-    });
-
-    // Refocus overlay on ESC pause
-    window.addEventListener('keydown', (e) => {
-      if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true' && document.activeElement !== pauseOverlay) {
-        enablePauseOverlayFocus();
-      }
-    });
   });
 
-
-  // ------------------------------
-  // Menu helpers
-  // ------------------------------
   function menuVisible() {
     const el = document.getElementById('mainMenu');
     return !!el && el.style.display !== 'none';
@@ -193,16 +155,11 @@ import { createMainMenu } from './mainMenu.js';
     if (bg) bg.style.display = 'none';
   }
 
-  // ------------------------------
-  // Optional submenus (hooks)
-  // ------------------------------
   async function openOptions() {
     try {
-      // Dynamically import the optionsMenu module
       const mod = await import('./optionsMenu.js');
-      hideMenu(); // hide main menu while options are open
+      hideMenu(); 
 
-      // Create the options menu and provide a callback when it closes
       mod.createOptionsMenu(() => {
         location.reload();
         // showMenu(); // show main menu again after closing options
@@ -227,19 +184,14 @@ import { createMainMenu } from './mainMenu.js';
     }
   }
 
-  // ------------------------------
-  // Game loading
-  // ------------------------------
-
   async function startGame() {
     hideMenu();
     try {
-      destroyGameIfAny(); // always clear before new start
+      destroyGameIfAny(); 
 
       const { createGame } = await import('./game.js');
       const root = document.getElementById('gameArea');
-      gameCtl = createGame({ root }); // fresh new instance
-
+      gameCtl = createGame({ root }); 
       gameLoaded = true;
       window.cosmo.setPaused(false);
     } catch (err) {
@@ -248,10 +200,6 @@ import { createMainMenu } from './mainMenu.js';
     }
   }
 
-
-  // ------------------------------
-  // Build retro menu on load
-  // ------------------------------
   try {
     const menuEl = createMainMenu(startGame, openOptions, openPlayerSelect);
     if (!menuEl) {
@@ -265,9 +213,6 @@ import { createMainMenu } from './mainMenu.js';
     showMenu();
   }
 
-  // ------------------------------
-  // Keyboard: Enter starts if menu visible; ESC toggles pause if game loaded
-  // ------------------------------
   window.addEventListener('keydown', (e) => {
     // // ENTER to start from menu (optional convenience)
     // if (e.key === 'Enter' && menuVisible()) {
@@ -277,7 +222,6 @@ import { createMainMenu } from './mainMenu.js';
     //   return;
     // }
 
-    // ESC to toggle pause only when game is running and menu is hidden
     if (e.key === 'Escape') {
       // Prevent pause menu if end-game menu is visible
       const endGameMenu = document.getElementById('endGameMenuWrapper');
@@ -288,9 +232,6 @@ import { createMainMenu } from './mainMenu.js';
     }
   });
 
-  // ------------------------------
-  // Sanity check for script path
-  // ------------------------------
   (function pathCheck() {
     const ok = document.querySelector('script[type="module"][src="./scripts/main.js"]');
     if (!ok) console.warn('[main] index.html should load ./scripts/main.js with a relative path.');

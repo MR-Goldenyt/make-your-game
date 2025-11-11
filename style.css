@@ -1,5 +1,3 @@
-/* ===== Base ===== */
-/* === GLOBAL FONTS === */
 @import url('https://fonts.googleapis.com/css?family=Audiowide|Press+Start+2P&display=swap');
 
 :root {
@@ -7,7 +5,6 @@
   --font-alt: 'Audiowide', sans-serif;
 }
 
-/* ===== Base ===== */
 html,
 body {
   margin: 0;
@@ -18,8 +15,6 @@ body {
   font-family: var(--font-main);
 }
 
-
-/* ===== Game Area ===== */
 #gameArea {
   position: relative;
   width: 100vw;
@@ -34,7 +29,6 @@ body {
   z-index: 1;
 }
 
-/* ===== Static Background (subtle, dark) ===== */
 #menuBg {
   position: fixed;
   inset: 0;
@@ -46,7 +40,6 @@ body {
 }
 
 #menuBg::after {
-  /* CRT scanlines over the whole screen (very subtle) */
   content: "";
   position: absolute;
   inset: 0;
@@ -60,7 +53,6 @@ body {
       transparent 4px);
 }
 
-/* ===== Entities (perf: transform-only) ===== */
 .entity,
 .player,
 .enemy,
@@ -70,10 +62,6 @@ body {
   transform-origin: center;
 }
 
-/* =======================================================================================
-   RETRO MAIN MENU
-   - 80s arcade vibe: pixel borders, scanlines, simple animation, centered layout
-   ======================================================================================= */
 #mainMenu {
   position: fixed;
   inset: 0;
@@ -84,7 +72,6 @@ body {
   box-sizing: border-box;
 }
 
-/* CRT frame */
 .menu-crt {
   position: relative;
   width: min(92vw, 860px);
@@ -95,7 +82,6 @@ body {
   image-rendering: pixelated;
 }
 
-/* pixel border (8px “notches”) */
 .menu-crt::before,
 .menu-crt::after {
   content: "";
@@ -103,21 +89,18 @@ body {
   inset: 0;
   pointer-events: none;
   border: 2px solid #39d353;
-  /* green phosphor */
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px),
       calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
   box-shadow: inset 0 0 28px rgba(57, 211, 83, .15);
 }
 
 .menu-crt::after {
-  /* inner border for depth */
   inset: 10px;
   border-color: rgba(57, 211, 83, .35);
   clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px),
       calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
 
-/* scanlines just on the card too */
 .menu-crt .scan {
   position: absolute;
   inset: 0;
@@ -139,7 +122,6 @@ body {
   gap: 22px;
 }
 
-/* Title */
 .menu-title {
   grid-column: 1 / -1;
   text-align: center;
@@ -152,14 +134,12 @@ body {
     0 0 18px rgba(57, 211, 83, .25);
 }
 
-/* Left column: buttons */
 .menu-buttons {
   display: grid;
   align-content: start;
   gap: 10px;
 }
 
-/* Retro button */
 .btn8 {
   appearance: none;
   border: 0;
@@ -204,7 +184,6 @@ body {
   opacity: .7;
 }
 
-/* Right column: info panel */
 .menu-panel {
   background: #0a0c10;
   border: 2px solid #243b2a;
@@ -242,7 +221,6 @@ body {
   gap: 20px;
 }
 
-/* Add padding inside each row so the focus glow has room */
 #optionsWrapper .option-row,
 #optionsWrapper #fpsOption {
   padding: 8px 12px;
@@ -263,20 +241,17 @@ body {
   outline-offset: 2px;
 }
 
-/* Focus ring for keyboard users */
 #mainMenu :is(button, .btn8):focus-visible {
   outline: 2px solid #86efac;
   outline-offset: 2px;
 }
 
-/* Responsive */
 @media (max-width: 880px) {
   .menu-inner {
     grid-template-columns: 1fr;
   }
 }
 
-/* ===== Pause Overlay kept as-is (so ESC from your game keeps working) ===== */
 #pauseOverlay {
   position: fixed;
   inset: 0;
@@ -292,10 +267,9 @@ body {
   display: flex;
 }
 
-/* Make pause card match the main menu CRT styling for consistency (narrow/vertical) */
 #pauseOverlay .pause-card {
   position: relative;
-  width: min(78vw, 420px); /* narrower, vertical card */
+  width: min(78vw, 420px); 
   max-width: 300px;
   padding: 20px;
   min-height: 220px;
@@ -313,7 +287,6 @@ body {
   box-sizing: border-box;
 }
 
-/* Keep the same green phosphor borders */
 #pauseOverlay .pause-card::before,
 #pauseOverlay .pause-card::after {
   content: "";
@@ -332,7 +305,6 @@ body {
       calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
 }
 
-/* scanlines inside the card */
 #pauseOverlay .pause-card .scan {
   position: absolute;
   inset: 0;
@@ -347,10 +319,9 @@ body {
   mix-blend-mode: screen;
 }
 
-/* Title centered like main menu */
 #pauseOverlay .pause-card .pause-title {
   margin: 0;
-  font-size: clamp(1.4rem, 2.5vw, 1.8rem); /* Slightly larger title font */
+  font-size: clamp(1.4rem, 2.5vw, 1.8rem); 
   letter-spacing: 1px;
   color: #39d353;
   text-shadow:
@@ -360,26 +331,24 @@ body {
   width: 100%;
 }
 
-/* Buttons stacked and fill the narrow card */
 #pauseOverlay .buttons {
   margin-top: 0.5rem;
   margin-bottom: 0.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem; /* Increased spacing between buttons */
+  gap: 1rem;
   width: 100%;
   padding: 6px 4px 4px 4px;
   box-sizing: border-box;
 }
 
-/* Buttons fill most of the card and match main menu look */
 #pauseOverlay .buttons button,
 #pauseOverlay button {
   width: 70%;
   max-width: 340px;
-  padding: 1rem 1.5rem; /* Increased padding for larger buttons */
-  font-size: 1.1rem; /* Increased font size for better readability */
+  padding: 1rem 1.5rem; 
+  font-size: 1.1rem; 
   text-align: center;
   background: linear-gradient(180deg, #0a2d16 0%, #0a1f11 100%);
   color: #e6ffe6;
@@ -393,7 +362,6 @@ body {
     0 6px 0 #1a1a1a;
 }
 
-/* Hover and active states */
 #pauseOverlay button:hover {
   transform: translateY(-1px);
   filter: saturate(1.1);
@@ -408,7 +376,6 @@ body {
     0 2px 0 #1a1a1a;
 }
 
-/* Pause menu button focus ring to match main menu */
 #pauseOverlay :is(button, .btn8):focus-visible {
   outline: 2px solid #fff !important;
   outline-offset: 2px;
@@ -420,7 +387,6 @@ body {
   box-shadow: 0 0 0 2px #fff, 0 0 8px #fff7;
 }
 
-/* End-game menu focus ring to match main menu and remove browser default reddish outline */
 #endGameMenu:focus-visible {
   outline: 2px solid #fff !important;
   outline-offset: 2px;

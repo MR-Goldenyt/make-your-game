@@ -1,16 +1,10 @@
-// scripts/endGameMenu.js
-// End-game menu matching main menu style
-
 export function createEndGameMenu({ score, win, onReturnToMenu }) {
-  // Remove any existing end-game menu
   const prev = document.getElementById('endGameMenuWrapper');
   if (prev) prev.remove();
 
-  // Show static menu background if present
   const menuBg = document.getElementById('menuBg');
   if (menuBg) menuBg.style.display = 'block';
 
-  // Wrapper for centering and backdrop
   const wrapper = document.createElement('div');
   wrapper.id = 'endGameMenuWrapper';
   Object.assign(wrapper.style, {
@@ -25,7 +19,6 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
     webkitBackdropFilter: 'blur(3px)'
   });
 
-  // CRT frame and menu content
   const root = document.createElement('div');
   root.id = 'endGameMenu';
   root.className = 'menu-crt';
@@ -45,7 +38,6 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
   document.body.appendChild(wrapper);
   root.focus();
 
-  // Listen for ESC on window so it works even if menu loses focus
   function handleEsc(e) {
     if (
       e.key === 'Escape' &&
@@ -58,11 +50,7 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
   }
   window.addEventListener('keydown', handleEsc);
   setTimeout(() => root.focus(), 0);
-  // Remove listener on cleanup
   function cleanup() {
-    // wrapper.remove();
-    // if (menuBg) menuBg.style.display = 'none';
-    // window.removeEventListener('keydown', handleEsc);
     location.reload(); // Simple way to reset state
   }
 

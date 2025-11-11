@@ -20,7 +20,7 @@ gameArea.style.position = 'relative';
 gameArea.style.width = `${window.innerWidth}px`;
 gameArea.style.height = `${window.innerHeight}px`;
 gameArea.style.overflow = 'hidden';
-gameArea.style.zIndex = '-1'; // background layer
+gameArea.style.zIndex = '-1';
 
 // ======= TOP BAR =======
 const topBar = document.createElement('div');
@@ -59,7 +59,6 @@ for (let i = 0; i < lives; i++) {
   heartImages.push(heart);
 }
 
-// Update hearts function
 function updateHearts() {
   for (let i = 0; i < heartImages.length; i++) {
     if (i < lives) heartImages[i].src = './assets/elements/heart.svg';
@@ -378,7 +377,6 @@ class Enemy {
     const dx = player.position.x + player.width / 2 - centerX;
     const dy = player.position.y + player.height / 2 - centerY;
     const angleDeg = Math.atan2(dy, dx) * (180 / Math.PI);
-    // bullet.style.transformOrigin = '50% 50%';
     bullet.style.transform = `rotate(${angleDeg + 90}deg)`;
     const dist = Math.sqrt(dx * dx + dy * dy);
     const speed = scaleValue(5);
@@ -406,7 +404,7 @@ class Enemy {
 
 // ======= GAME LOOP =======
 const player = new Player('./assets/entities/player_models/super_nova/power.svg', './assets/entities/player_models/super_nova/nopower.svg', './assets/entities/projectiles/laser.svg');
-// hide player until level starts!
+// hide player until level starts
 player.element.style.display = 'none';
 player.noPowerEl.style.display = 'none';
 
@@ -514,7 +512,6 @@ window.addEventListener('resize', () => {
   const newWidth = window.innerWidth;
   const newHeight = window.innerHeight;
 
-  // Scale player position proportionally
   player.position.x = (player.position.x / lastWidth) * newWidth;
   player.position.y = (player.position.y / lastHeight) * newHeight;
 
@@ -526,7 +523,6 @@ window.addEventListener('resize', () => {
   resizeTopBar();
   resizeCountdown();
 
-  // Update player/enemy sizes dynamically
   player.width = scaleValue(50);
   player.height = scaleValue(50);
   player.element.style.width = `${player.width}px`;

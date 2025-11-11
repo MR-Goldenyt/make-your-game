@@ -1,4 +1,3 @@
-// scripts/mainMenu.js
 export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect = null) {
   const MENU_KEY = 'mainMenuLastFocus';
   const prev = document.getElementById('mainMenu');
@@ -7,7 +6,6 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
   const root = document.createElement('div');
   root.id = 'mainMenu';
 
-  // CRT frame
   const crt = document.createElement('div');
   crt.className = 'menu-crt';
   crt.innerHTML = `
@@ -33,21 +31,17 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
   root.appendChild(crt);
   document.body.appendChild(root);
 
-  // Ensure static background is visible while menu is open
   const menuBg = document.getElementById('menuBg');
   if (menuBg) menuBg.style.display = 'block';
 
-  // Buttons
   const btnStart = root.querySelector('#btnStart');
   const btnPlayer = root.querySelector('#btnPlayer');
   const btnOptions = root.querySelector('#btnOptions');
   const panel = root.querySelector('#menuPanel');
   const focusables = [btnStart, btnPlayer, btnOptions];
 
-  // Hint span
   const hintSpan = btnStart.querySelector('.hint');
 
-  // Labels mapping to avoid span being included
   const labels = {
     btnStart: 'Start Game',
     btnPlayer: 'Player Select',
@@ -58,7 +52,6 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     panel.innerHTML = `<h2>${title}</h2><p>${text}</p>`;
   };
 
-  // Hover/Focus context text
   let hoveredButton = null;
   focusables.forEach(btn => {
     btn.addEventListener('mouseenter', () => {
@@ -114,11 +107,9 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     let idx;
 
     if (target instanceof HTMLElement) {
-      // If a button element is passed, find its index
       idx = focusables.indexOf(target);
-      if (idx === -1) return; // Not in focusables, do nothing
+      if (idx === -1) return; 
     } else {
-      // If an index is passed, wrap it
       idx = (target + focusables.length) % focusables.length;
     }
 
@@ -148,7 +139,6 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     }
   });
 
-  // Initial focus and hint
   setTimeout(() => focusBtn(i), 0);
 
   return root;
