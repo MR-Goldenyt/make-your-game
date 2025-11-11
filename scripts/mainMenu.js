@@ -1,92 +1,145 @@
-import { createOptionsMenu } from './optionsMenu.js';
-import { createPlayerSelectMenu } from './playerSelectMenu.js';
+export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect = null) {
+  const MENU_KEY = 'mainMenuLastFocus';
+  const prev = document.getElementById('mainMenu');
+  if (prev) prev.remove();
 
-// ======= MAIN MENU =======
-export function createMainMenu(onStart) {
-    const mainMenu = document.createElement('div');
-    mainMenu.id = 'mainMenu';
-    mainMenu.style.display = 'flex';
-    mainMenu.style.width = '100%';
-    mainMenu.style.height = '100%';
+  const root = document.createElement('div');
+  root.id = 'mainMenu';
 
-    const leftPanel = document.createElement('div');
-    leftPanel.className = 'menu-buttons';
-    leftPanel.style.display = 'flex';
-    leftPanel.style.flexDirection = 'column';
-    leftPanel.style.alignItems = 'flex-start';
-    leftPanel.style.padding = '20px';
-    leftPanel.style.gap = '15px';
-    leftPanel.style.flex = '1';
+  const crt = document.createElement('div');
+  crt.className = 'menu-crt';
+  crt.innerHTML = `
+    <div class="scan"></div>
+    <div class="menu-inner">
+      <h1 class="menu-title">COSMOBLAST</h1>
+      <div class="menu-buttons">
+        <button class="btn8 primary" id="btnStart" type="button">
+          Start Game
+          <span class="hint">Press Enter</span>
+        </button>
+        <button class="btn8 primary" id="btnPlayer" type="button">Player Select</button>
+        <button class="btn8 primary" id="btnOptions" type="button">Options</button>
+      </div>
+      <div class="menu-panel" id="menuPanel">
+        <h2>How to Play</h2>
+        <p>Move with <strong>WASD</strong> or <strong>Arrows</strong>. Shoot with <strong>Space</strong>, dash with <strong>Shift</strong>.</p>
+        <p>Waves intensify every 15s. Survive and chase the high score.</p>
+      </div>
+    </div>
+  `;
 
-    const rightPanel = document.createElement('div');
-    rightPanel.className = 'menu-content';
-    rightPanel.style.flex = '2';
-    rightPanel.style.display = 'flex';
-    rightPanel.style.justifyContent = 'center';
-    rightPanel.style.alignItems = 'center';
-    rightPanel.textContent = 'Welcome! Choose an option to begin.';
+  root.appendChild(crt);
+  document.body.appendChild(root);
 
-    // Title
-    const title = document.createElement('h1');
-    title.textContent = 'MY GAME';
-    title.style.color = 'white';
-    leftPanel.appendChild(title);
+  const menuBg = document.getElementById('menuBg');
+  if (menuBg) menuBg.style.display = 'block';
 
-    // Buttons
-    const startBtn = createButton('Start Game', {
-        onClick: () => {
-            mainMenu.style.display = 'none';
-            onStart();
-        },
-        bgColor: '#333',
-        hoverColor: '#982a2a',
-        activeColor: '#000'
+  const btnStart = root.querySelector('#btnStart');
+  const btnPlayer = root.querySelector('#btnPlayer');
+  const btnOptions = root.querySelector('#btnOptions');
+  const panel = root.querySelector('#menuPanel');
+  const focusables = [btnStart, btnPlayer, btnOptions];
+
+  const hintSpan = btnStart.querySelector('.hint');
+
+  const labels = {
+    btnStart: 'Start Game',
+    btnPlayer: 'Player Select',
+    btnOptions: 'Options'
+  };
+
+  const setPanel = (title, text) => {
+    panel.innerHTML = `<h2>${title}</h2><p>${text}</p>`;
+  };
+
+  let hoveredButton = null;
+  focusables.forEach(btn => {
+    btn.addEventListener('mouseenter', () => {
+      setPanel(labels[btn.id],
+        btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
+          : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
+            : 'Audio, difficulty, and accessibility settings.'
+      );
+      hoveredButton = btn;
+      focusBtn(btn);
     });
 
-    const selectPlayerBtn = createButton('Select Player', {
-        onClick: () => createPlayerSelectMenu(rightPanel, (player) => console.log('Selected player:', player), () => clearContainer(rightPanel)),
-        bgColor: '#333',
-        hoverColor: '#555'
+    // Uncomment if you want hoveredButton to reset on mouse leave
+    // btn.addEventListener('mouseleave', () => hoveredButton = null);
+
+    btn.addEventListener('focus', () => {
+      setPanel(labels[btn.id],
+        btn.id === 'btnStart' ? 'Begin your run. Countdown, then blast off.'
+          : btn.id === 'btnPlayer' ? 'Pick your ship/model before launching.'
+            : 'Audio, difficulty, and accessibility settings.'
+      );
+      focusBtn(btn);
     });
+  });
 
-    const optionsBtn = createButton('Options', {
-        onClick: () => createOptionsMenu(rightPanel, () => clearContainer(rightPanel)),
-        bgColor: '#333',
-        hoverColor: '#555'
-    });
+  // Actions
+  function closeMenu() {
+    root.style.display = 'none';
+    if (menuBg) menuBg.style.display = 'none';
+  }
 
-    leftPanel.append(startBtn, selectPlayerBtn, optionsBtn);
-    mainMenu.append(leftPanel, rightPanel);
-    document.body.appendChild(mainMenu);
+  btnStart.addEventListener('click', () => {
+    localStorage.setItem(MENU_KEY, 0);
+    closeMenu();
+    if (typeof onStart === 'function') onStart();
+  });
 
-    return mainMenu;
-}
+  btnPlayer.addEventListener('click', () => {
+    localStorage.setItem(MENU_KEY, 1);
+    if (typeof onOpenPlayerSelect === 'function') onOpenPlayerSelect();
+  });
 
+  btnOptions.addEventListener('click', () => {
+    localStorage.setItem(MENU_KEY, 2);
+    if (typeof onOpenOptions === 'function') onOpenOptions();
+  });
 
-export function createButton(text, options = {}) {
-    const { onClick, bgColor = '#333', hoverColor = '#555', activeColor, width } = options;
-    const btn = document.createElement('button');
-    btn.textContent = text;
-    btn.style.padding = '12px 25px';
-    btn.style.fontSize = '1.1rem';
-    btn.style.cursor = 'pointer';
-    btn.style.border = 'none';
-    btn.style.borderRadius = '6px';
-    btn.style.backgroundColor = bgColor;
-    btn.style.color = 'white';
-    if (width) btn.style.width = width;
+  // Keyboard navigation
+  let i = parseInt(localStorage.getItem(MENU_KEY)) || 0;
+  hoveredButton = null;
 
-    btn.addEventListener('click', onClick);
-    btn.addEventListener('mouseover', () => btn.style.backgroundColor = hoverColor);
-    btn.addEventListener('mouseout', () => btn.style.backgroundColor = bgColor);
-    if (activeColor) {
-        btn.addEventListener('mousedown', () => btn.style.backgroundColor = activeColor);
-        btn.addEventListener('mouseup', () => btn.style.backgroundColor = hoverColor);
+  function focusBtn(target) {
+    let idx;
+
+    if (target instanceof HTMLElement) {
+      idx = focusables.indexOf(target);
+      if (idx === -1) return; 
+    } else {
+      idx = (target + focusables.length) % focusables.length;
     }
 
-    return btn;
-}
+    i = idx;
+    moveHint(focusables[i]);
+  }
 
-export function clearContainer(container, defaultText = 'Welcome! Choose an option to begin.') {
-    container.innerHTML = defaultText;
+  function moveHint(btn) {
+    if (!btn) return;
+    if (hintSpan.parentElement) hintSpan.parentElement.removeChild(hintSpan);
+    btn.appendChild(hintSpan);
+    btn.focus()
+  }
+
+  root.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'enter') {
+      e.preventDefault();
+      if (hoveredButton) hoveredButton.click();
+      else focusables[i].click();
+    } else if (k === 'arrowdown' || k === 'tab') {
+      e.preventDefault();
+      focusBtn(i + 1);
+    } else if (k === 'arrowup') {
+      e.preventDefault();
+      focusBtn(i - 1);
+    }
+  });
+
+  setTimeout(() => focusBtn(i), 0);
+
+  return root;
 }
