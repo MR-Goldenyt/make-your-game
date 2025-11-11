@@ -1,4 +1,4 @@
-export function createEndGameMenu({ score, win, onReturnToMenu }) {
+export function createEndGameMenu({ score, win, timeInSeconds, onReturnToMenu }) {
   const prev = document.getElementById('endGameMenuWrapper');
   if (prev) prev.remove();
 
@@ -10,7 +10,7 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
   Object.assign(wrapper.style, {
     position: 'fixed',
     inset: '0',
-    zIndex: '30',
+    zIndex: '4', // z-overlay layer (highest)
     display: 'grid',
     placeItems: 'center',
     padding: '24px',
@@ -18,6 +18,12 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
     backdropFilter: 'blur(3px)',
     webkitBackdropFilter: 'blur(3px)'
   });
+
+  // Special message for winning in 5+ minutes
+  const showHardMessage = win;
+  const extraMessage = showHardMessage 
+    ? '<p style="margin-top:12px;font-size:1.2em;color:#ffd700;font-weight:bold;">When in doubt, stay HARD!</p>' 
+    : '';
 
   const root = document.createElement('div');
   root.id = 'endGameMenu';
@@ -29,6 +35,7 @@ export function createEndGameMenu({ score, win, onReturnToMenu }) {
       <h1 class="menu-title">${win ? 'CONGRATULATIONS!' : 'GAME OVER'}</h1>
       <div class="menu-panel" style="margin-top:18px;text-align:center;min-height:unset;">
         <h2 style="color:#a8ffbf;">Your score is: <span style="color:#fff;">${score}</span></h2>
+        ${extraMessage}
         <p style="margin-top:18px;font-size:1.1em;">Press <b>ESC</b> to return to the main menu</p>
       </div>
     </div>

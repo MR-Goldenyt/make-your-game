@@ -3,6 +3,22 @@
 :root {
   --font-main: 'Press Start 2P', cursive;
   --font-alt: 'Audiowide', sans-serif;
+  
+  --z-background: 0;     
+  --z-game: 1;          
+  --z-player: 2;         
+  --z-ui: 3;             
+  --z-overlay: 4;        
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+@keyframes twinkleSlow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.9; }
 }
 
 html,
@@ -26,17 +42,119 @@ body {
   backface-visibility: hidden;
   transform: translateZ(0);
   contain: paint;
-  z-index: 1;
+  z-index: var(--z-game);
+}
+
+#gameArea::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: 
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px);
+  background-size: 
+    200px 200px,
+    300px 300px,
+    400px 400px,
+    250px 250px,
+    350px 350px,
+    450px 450px,
+    180px 180px,
+    320px 320px;
+  background-position: 
+    0 0,
+    40px 60px,
+    130px 270px,
+    70px 100px,
+    250px 150px,
+    180px 300px,
+    300px 50px,
+    150px 200px;
+  animation: twinkle 3s ease-in-out infinite;
+  will-change: opacity;
+}
+
+#gameArea::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: 
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px);
+  background-size: 
+    280px 280px,
+    420px 420px,
+    220px 220px,
+    360px 360px,
+    480px 480px,
+    190px 190px;
+  background-position: 
+    50px 80px,
+    220px 340px,
+    380px 120px,
+    120px 280px,
+    320px 180px,
+    440px 380px;
+  animation: twinkleSlow 5s ease-in-out infinite;
+  will-change: opacity;
 }
 
 #menuBg {
   position: fixed;
   inset: 0;
+  z-index: var(--z-background);
+  background: #000;
+}
+
+#menuBg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   z-index: 0;
-  background:
-    radial-gradient(1200px 800px at 75% 25%, rgba(30, 60, 160, 0.25) 0%, rgba(0, 0, 0, 0) 55%),
-    radial-gradient(900px 600px at 20% 75%, rgba(160, 40, 80, 0.18) 0%, rgba(0, 0, 0, 0) 55%),
-    #05060a;
+  background-image: 
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px);
+  background-size: 
+    200px 200px,
+    300px 300px,
+    400px 400px,
+    250px 250px,
+    350px 350px,
+    450px 450px,
+    180px 180px,
+    320px 320px;
+  background-position: 
+    0 0,
+    40px 60px,
+    130px 270px,
+    70px 100px,
+    250px 150px,
+    180px 300px,
+    300px 50px,
+    150px 200px;
+  animation: twinkle 3s ease-in-out infinite;
+  will-change: opacity;
 }
 
 #menuBg::after {
@@ -44,13 +162,30 @@ body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: .08;
-  background:
-    repeating-linear-gradient(to bottom,
-      rgba(255, 255, 255, 0.08) 0px,
-      rgba(255, 255, 255, 0.08) 1px,
-      transparent 2px,
-      transparent 4px);
+  z-index: 0;
+  background-image: 
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 1px, transparent 1px),
+    radial-gradient(circle, white 2px, transparent 2px);
+  background-size: 
+    190px 190px,
+    280px 280px,
+    380px 380px,
+    240px 240px,
+    330px 330px,
+    480px 480px;
+  background-position: 
+    90px 30px,
+    20px 120px,
+    200px 80px,
+    310px 220px,
+    120px 330px,
+    270px 10px;
+  animation: twinkleSlow 5s ease-in-out infinite;
+  will-change: opacity;
 }
 
 .entity,
@@ -65,7 +200,7 @@ body {
 #mainMenu {
   position: fixed;
   inset: 0;
-  z-index: 3;
+  z-index: var(--z-ui);
   display: grid;
   place-items: center;
   padding: 24px;
@@ -261,7 +396,7 @@ body {
   background: rgba(0, 0, 0, .55);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  z-index: 3;
+  z-index: var(--z-ui);
 }
 #pauseOverlay[data-show="true"] {
   display: flex;

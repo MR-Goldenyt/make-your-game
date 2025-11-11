@@ -55,7 +55,8 @@ export function createGame({
   let gameStarted = false;
   let currentWave = 0;
   let score = 0;
-  let lives = 6;
+  let lives = 3;
+  const maxLives = lives; // Store initial lives as max for power-up checks
   let matchSeconds = 0;
   let timerInterval = null;
   let gameScale = 1.5;
@@ -70,13 +71,25 @@ export function createGame({
   const enemies = [];
   const playerBullets = [];
   const enemyBullets = [];
+  const powerUps = [];
+
+  // Power-up system
+  let powerBoostActive = false;
+  let powerBoostTimeout = null;
+  const NORMAL_SHOOT_COOLDOWN = 200;
+  const BOOSTED_SHOOT_COOLDOWN = 40; // 5x faster
+  const POWER_BOOST_DURATION = 10000; // 10 seconds
+  const POWERUP_SPAWN_MIN_INTERVAL = 20000; // Minimum 20 seconds between spawns
+  const POWERUP_SPAWN_MAX_INTERVAL = 40000; // Maximum 40 seconds between spawns
+  let powerUpAccumulatedTime = 0; // Track elapsed game time for power-up spawning
+  let nextPowerUpSpawnDelay = 0; // Time until next spawn (in ms)
 
   root.replaceChildren(); 
   root.style.position = "relative";
   root.style.width = "100%";
   root.style.height = "100%";
   root.style.overflow = "hidden";
-  root.style.zIndex = "0";
+  root.style.zIndex = "1"; // z-game layer
 
   // ======= TOP BAR =======
   const topBar = document.createElement("div");
@@ -85,7 +98,7 @@ export function createGame({
   topBar.style.left = "0";
   topBar.style.width = "100%";
   topBar.style.height = "50px";
-  topBar.style.zIndex = "2";
+  topBar.style.zIndex = "3"; // z-ui layer
   topBar.style.backgroundColor = "#222";
   topBar.style.display = "flex";
   topBar.style.justifyContent = "space-around";
@@ -115,7 +128,7 @@ export function createGame({
     heart.src = "./assets/elements/heart.svg";
     heart.style.width = `${scaleValue(24)}px`;
     heart.style.height = `${scaleValue(24)}px`;
-    heart.style.zIndex = "2";
+    heart.style.zIndex = "3"; // z-ui layer
     livesContainer.appendChild(heart);
     heartImages.push(heart);
   }
@@ -180,7 +193,7 @@ export function createGame({
   countdownEl.style.fontFamily = "monospace";
   countdownEl.style.fontWeight = "bold";
   countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
-  countdownEl.style.zIndex = "2";
+  countdownEl.style.zIndex = "3"; // z-ui layer
   countdownEl.style.textAlign = "center";
   root.appendChild(countdownEl);
 
@@ -196,7 +209,7 @@ export function createGame({
     explosion.style.width = `${size}px`;
     explosion.style.height = `${size}px`;
     explosion.style.pointerEvents = "none";
-    explosion.style.zIndex = "2";
+    explosion.style.zIndex = "2"; // z-player layer (explosions with player)
     explosion.style.willChange = "transform";
     root.appendChild(explosion);
     setTransform(explosion, x - size / 2, y - size / 2);
@@ -230,6 +243,7 @@ export function createGame({
       mod.createEndGameMenu({
         score,
         win,
+        timeInSeconds: matchSeconds,
         onReturnToMenu: () => {
           document.getElementById("gameArea")?.replaceChildren();
           if (window.location && typeof window.location.reload === "function") {
@@ -270,7 +284,7 @@ export function createGame({
       this.noPowerEl.className = "player entity";
       this.noPowerEl.style.width = `${this.w}px`;
       this.noPowerEl.style.height = `${this.h}px`;
-      this.noPowerEl.style.zIndex = "2";
+      this.noPowerEl.style.zIndex = "2"; // z-player layer
       this.noPowerEl.style.position = "absolute";
       this.noPowerEl.style.willChange = "transform";
       root.appendChild(this.noPowerEl);
@@ -281,7 +295,7 @@ export function createGame({
       this.el.style.width = `${this.w}px`;
       this.el.style.height = `${this.h}px`;
       this.el.style.transition = "opacity 0.3s ease";
-      this.el.style.zIndex = "3";
+      this.el.style.zIndex = "2"; // z-player layer
       this.el.style.position = "absolute";
       this.el.style.willChange = "transform";
       root.appendChild(this.el);
@@ -336,7 +350,8 @@ export function createGame({
     shoot() {
       if (this.shootCooldown || !this.alive) return;
       this.shootCooldown = true;
-      setT(() => (this.shootCooldown = false), 100);
+      const cooldown = powerBoostActive ? BOOSTED_SHOOT_COOLDOWN : NORMAL_SHOOT_COOLDOWN;
+      setT(() => (this.shootCooldown = false), cooldown);
 
       const centerX = this.x + this.w / 2;
       const centerY = this.y + this.h / 2;
@@ -416,7 +431,7 @@ export function createGame({
     el.style.position = "absolute";
     el.style.width = `${w}px`;
     el.style.height = `${h}px`;
-    el.style.zIndex = "1";
+    el.style.zIndex = "1"; // z-game layer (enemies)
     el.style.willChange = "transform";
     root.appendChild(el);
 
@@ -536,7 +551,7 @@ export function createGame({
     el.style.position = "absolute";
     el.style.width = `${bw}px`;
     el.style.height = `${bh}px`;
-    el.style.zIndex = "1";
+    el.style.zIndex = "1"; // z-game layer (player bullets)
     el.style.willChange = "transform";
     root.appendChild(el);
 
@@ -570,7 +585,7 @@ export function createGame({
     el.style.position = "absolute";
     el.style.width = `${bw}px`;
     el.style.height = `${bh}px`;
-    el.style.zIndex = "0";
+    el.style.zIndex = "1"; // z-game layer (enemy bullets)
     el.style.willChange = "transform";
     root.appendChild(el);
 
@@ -597,6 +612,81 @@ export function createGame({
     }
 
     return b;
+  }
+
+  // ======= POWER-UPS =======
+  function createPowerUp(type, x, y) {
+    const size = scaleValue(40);
+    const el = document.createElement("img");
+    el.src = type === "life" 
+      ? "./assets/elements/Heart.gif" 
+      : "./assets/elements/power.gif";
+    el.className = "powerup entity";
+    el.style.position = "absolute";
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.zIndex = "1"; // z-game layer
+    el.style.willChange = "transform";
+    el.style.pointerEvents = "none";
+    root.appendChild(el);
+
+    const powerUp = {
+      el,
+      type,
+      x,
+      y,
+      w: size,
+      h: size,
+      lifetime: 0,
+      maxLifetime: 8000, // Disappear after 8 seconds
+    };
+
+    setTransform(el, x, y);
+    powerUps.push(powerUp);
+    return powerUp;
+  }
+
+  function trySpawnPowerUp(delta) {
+    // Initialize next spawn delay on first call
+    if (nextPowerUpSpawnDelay === 0) {
+      nextPowerUpSpawnDelay = POWERUP_SPAWN_MIN_INTERVAL + 
+        Math.random() * (POWERUP_SPAWN_MAX_INTERVAL - POWERUP_SPAWN_MIN_INTERVAL);
+      return;
+    }
+
+    // Accumulate time only when game is running (not paused)
+    powerUpAccumulatedTime += delta;
+
+    // Check if enough time has passed for next spawn
+    if (powerUpAccumulatedTime < nextPowerUpSpawnDelay) return;
+
+    // Determine power-up type: only spawn life if player is damaged
+    let type;
+    if (lives < maxLives && Math.random() < 0.4) {
+      type = "life"; // 40% chance for life, but only if player is damaged
+    } else {
+      type = "power"; // Otherwise always spawn power
+    }
+    
+    const x = Math.random() * (window.innerWidth - 80) + 40;
+    const y = Math.random() * (window.innerHeight - 150) + 100;
+    
+    createPowerUp(type, x, y);
+    
+    // Reset accumulated time and schedule next spawn
+    powerUpAccumulatedTime = 0;
+    nextPowerUpSpawnDelay = POWERUP_SPAWN_MIN_INTERVAL + 
+      Math.random() * (POWERUP_SPAWN_MAX_INTERVAL - POWERUP_SPAWN_MIN_INTERVAL);
+  }
+
+  function activatePowerBoost() {
+    powerBoostActive = true;
+    if (powerBoostTimeout) clearTimeout(powerBoostTimeout);
+    
+    powerBoostTimeout = setT(() => {
+      powerBoostActive = false;
+      powerBoostTimeout = null;
+    }, POWER_BOOST_DURATION);
   }
 
   // ======= WAVES  =======
@@ -704,6 +794,11 @@ export function createGame({
 
     const frameScale = frameDuration / BASE_FRAME_MS;
 
+    // Try to spawn power-ups based on accumulated game time (pauses when game pauses)
+    if (gameStarted && !gamePaused) {
+      trySpawnPowerUp(delta);
+    }
+
     while (accumulatedTime >= frameDuration) {
       player.setDirection({
         w: isUp(),
@@ -757,6 +852,16 @@ export function createGame({
         }
       }
 
+      // Update power-ups (lifetime and removal)
+      for (let i = powerUps.length - 1; i >= 0; i--) {
+        const p = powerUps[i];
+        p.lifetime += delta;
+        if (p.lifetime >= p.maxLifetime) {
+          p.el.remove();
+          powerUps.splice(i, 1);
+        }
+      }
+
       const hitFlash = () => {
         if (!player.alive) return;
         player.el.style.opacity = "0.4";
@@ -785,6 +890,28 @@ export function createGame({
             gameOver();
             return;
           } else hitFlash();
+        }
+      }
+
+      // Player <> Power-ups
+      for (let i = powerUps.length - 1; i >= 0; i--) {
+        const p = powerUps[i];
+        if (aabb(player, p) && player.alive) {
+          p.el.remove();
+          powerUps.splice(i, 1);
+          
+          if (p.type === "life") {
+            // Add extra life (up to max)
+            if (lives < maxLives) {
+              lives++;
+              updateHearts();
+              playSound("playerHit", 0.3); // Reuse sound for pickup
+            }
+          } else if (p.type === "power") {
+            // Activate 5x fire rate boost for 10 seconds
+            activatePowerBoost();
+            playSound("playerHit", 0.4); // Reuse sound for pickup
+          }
         }
       }
 
@@ -850,6 +977,9 @@ export function createGame({
     }
     for (const b of enemyBullets) {
       b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
+    }
+    for (const p of powerUps) {
+      p.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
     }
 
     // ----- FPS DISPLAY -----
