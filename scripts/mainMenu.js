@@ -1,3 +1,5 @@
+import { getIndexSafe } from './utils.js';
+
 export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect = null) {
   const MENU_KEY = 'mainMenuLastFocus';
   const prev = document.getElementById('mainMenu');
@@ -100,7 +102,7 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
   });
 
   // Keyboard navigation
-  let i = parseInt(localStorage.getItem(MENU_KEY)) || 0;
+  let i = getIndexSafe(MENU_KEY, focusables.length, 0);
   hoveredButton = null;
 
   function focusBtn(target) {
@@ -108,7 +110,7 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
 
     if (target instanceof HTMLElement) {
       idx = focusables.indexOf(target);
-      if (idx === -1) return; 
+      if (idx === -1) return;
     } else {
       idx = (target + focusables.length) % focusables.length;
     }

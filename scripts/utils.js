@@ -17,9 +17,9 @@ export function aabb(a, b) {
 
 export function createFpsCounter({
   windowMs = 1000,
-  updateMs = 250,  
+  updateMs = 250,
   snapTo = [60, 75, 120, 144, 165],
-  snapTolerance = 1, 
+  snapTolerance = 1,
 } = {}) {
   const stamps = [];
   let lastLabelAt = 0;
@@ -85,4 +85,32 @@ export function lerp(a, b, t) {
 
 export function getFpsCap() {
   return parseInt(localStorage.getItem('fpsCap')) || 60;
+}
+
+// Safe localStorage helpers
+export function getStringEnum(key, allowed, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    if (typeof v !== 'string') return fallback;
+    if (allowed.includes(v)) return v;
+  } catch (e) { /* storage read failed */ }
+  localStorage.setItem(key, fallback);
+  return fallback;
+}
+
+export function getIntInRange(key, fallback, min = -Infinity, max = Infinity) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) { localStorage.setItem(key, String(fallback)); return fallback; }
+    const n = Number.parseInt(raw, 10);
+    if (!Number.isFinite(n)) { localStorage.setItem(key, String(fallback)); return fallback; }
+    const clamped = Math.min(max, Math.max(min, n));
+    if (clamped !== n) localStorage.setItem(key, String(clamped));
+    return clamped;
+  } catch (e) { localStorage.setItem(key, String(fallback)); return fallback; }
+}
+
+export function getIndexSafe(key, length, fallback = 0) {
+  const i = getIntInRange(key, fallback, 0, Math.max(0, length - 1));
+  return i;
 }

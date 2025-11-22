@@ -7,7 +7,10 @@ import { createMainMenu } from './mainMenu.js';
   let gameLoaded = false;
 
   function destroyGameIfAny() {
-    try { gameCtl?.teardown?.(); } catch { }
+    try { gameCtl?.teardown?.(); } catch (err) {
+      console.error('[restart] failed; reloading:', err);
+      location.reload();
+    }
     gameCtl = null;
     gameLoaded = false;
     document.getElementById('gameArea')?.replaceChildren();
@@ -158,7 +161,7 @@ import { createMainMenu } from './mainMenu.js';
   async function openOptions() {
     try {
       const mod = await import('./optionsMenu.js');
-      hideMenu(); 
+      hideMenu();
 
       mod.createOptionsMenu(() => {
         location.reload();
@@ -187,11 +190,11 @@ import { createMainMenu } from './mainMenu.js';
   async function startGame() {
     hideMenu();
     try {
-      destroyGameIfAny(); 
+      destroyGameIfAny();
 
       const { createGame } = await import('./game.js');
       const root = document.getElementById('gameArea');
-      gameCtl = createGame({ root }); 
+      gameCtl = createGame({ root });
       gameLoaded = true;
       window.cosmo.setPaused(false);
     } catch (err) {
@@ -206,7 +209,7 @@ import { createMainMenu } from './mainMenu.js';
       console.error('[main] createMainMenu() returned nothing — check export/import.');
     } else {
       showMenu();
-      console.log('[main] Retro main menu created.');
+      //console.log('[main] Retro main menu created.');
     }
   } catch (err) {
     console.error('[main] Failed to create main menu:', err);

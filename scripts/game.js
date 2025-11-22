@@ -1,5 +1,5 @@
 import { playerModels, enemyTypes, waves, explosionImg } from "./models.js";
-import { setTransform, aabb, createFpsCounter, getFpsCap } from "./utils.js"; 
+import { setTransform, aabb, createFpsCounter, getFpsCap, getStringEnum } from "./utils.js";
 import {
   setupInput,
   isLeft,
@@ -28,8 +28,8 @@ export function createGame({
   root = document.getElementById("gameArea"),
 } = {}) {
   let rafId = null;
-  let timers = []; 
-  const listeners = []; 
+  let timers = [];
+  const listeners = [];
 
   const addListener = (target, type, fn, opts) => {
     target.addEventListener(type, fn, opts);
@@ -46,12 +46,12 @@ export function createGame({
     return id;
   };
 
-  setupInput(); 
+  setupInput();
 
   let lastWidth = window.innerWidth;
   let lastHeight = window.innerHeight;
 
-  let gamePaused = true; 
+  let gamePaused = true;
   let gameStarted = false;
   let currentWave = 0;
   let score = 0;
@@ -84,7 +84,7 @@ export function createGame({
   let powerUpAccumulatedTime = 0; // Track elapsed game time for power-up spawning
   let nextPowerUpSpawnDelay = 0; // Time until next spawn (in ms)
 
-  root.replaceChildren(); 
+  root.replaceChildren();
   root.style.position = "relative";
   root.style.width = "100%";
   root.style.height = "100%";
@@ -390,7 +390,8 @@ export function createGame({
     }
   }
 
-  const selectedName = localStorage.getItem("playerSelectedShip") || "Nova";
+  const allowed = playerModels.map(m => m.name);
+  const selectedName = getStringEnum('playerSelectedShip', allowed, 'Nova');
   const model = playerModels.find((m) => m.name === selectedName);
 
   const player = new Player(
@@ -618,8 +619,8 @@ export function createGame({
   function createPowerUp(type, x, y) {
     const size = scaleValue(40);
     const el = document.createElement("img");
-    el.src = type === "life" 
-      ? "./assets/elements/Heart.gif" 
+    el.src = type === "life"
+      ? "./assets/elements/Heart.gif"
       : "./assets/elements/power.gif";
     el.className = "powerup entity";
     el.style.position = "absolute";
@@ -649,7 +650,7 @@ export function createGame({
   function trySpawnPowerUp(delta) {
     // Initialize next spawn delay on first call
     if (nextPowerUpSpawnDelay === 0) {
-      nextPowerUpSpawnDelay = POWERUP_SPAWN_MIN_INTERVAL + 
+      nextPowerUpSpawnDelay = POWERUP_SPAWN_MIN_INTERVAL +
         Math.random() * (POWERUP_SPAWN_MAX_INTERVAL - POWERUP_SPAWN_MIN_INTERVAL);
       return;
     }
@@ -667,22 +668,22 @@ export function createGame({
     } else {
       type = "power"; // Otherwise always spawn power
     }
-    
+
     const x = Math.random() * (window.innerWidth - 80) + 40;
     const y = Math.random() * (window.innerHeight - 150) + 100;
-    
+
     createPowerUp(type, x, y);
-    
+
     // Reset accumulated time and schedule next spawn
     powerUpAccumulatedTime = 0;
-    nextPowerUpSpawnDelay = POWERUP_SPAWN_MIN_INTERVAL + 
+    nextPowerUpSpawnDelay = POWERUP_SPAWN_MIN_INTERVAL +
       Math.random() * (POWERUP_SPAWN_MAX_INTERVAL - POWERUP_SPAWN_MIN_INTERVAL);
   }
 
   function activatePowerBoost() {
     powerBoostActive = true;
     if (powerBoostTimeout) clearTimeout(powerBoostTimeout);
-    
+
     powerBoostTimeout = setT(() => {
       powerBoostActive = false;
       powerBoostTimeout = null;
@@ -750,7 +751,7 @@ export function createGame({
     localStorage.setItem('fpsCap', fpsCap);
   }
 
-  const BASE_FRAME_MS = 1000 / 60; 
+  const BASE_FRAME_MS = 1000 / 60;
   let lastFrameTime = performance.now();
   let accumulatedTime = 0;
 
@@ -899,7 +900,7 @@ export function createGame({
         if (aabb(player, p) && player.alive) {
           p.el.remove();
           powerUps.splice(i, 1);
-          
+
           if (p.type === "life") {
             // Add extra life (up to max)
             if (lives < maxLives) {
@@ -1024,7 +1025,7 @@ export function createGame({
       if (countdownStep < 3) {
         countdownEl.textContent = (3 - countdownStep).toString();
         countdownEl.style.color = colors[countdownStep];
-        countdownRemainingMs = 1000; 
+        countdownRemainingMs = 1000;
         playSound("numberTick1", 0.5);
       } else if (countdownStep === 3) {
         countdownEl.textContent = "GO!";
@@ -1122,7 +1123,10 @@ export function createGame({
     listeners.forEach(({ target, type, fn, opts }) => {
       try {
         target.removeEventListener(type, fn, opts);
-      } catch { }
+      } catch (err) {
+        console.error('[restart] failed; reloading:', err);
+        location.reload();
+      }
     });
     listeners.length = 0;
 
@@ -1137,25 +1141,40 @@ export function createGame({
 
     try {
       root.replaceChildren();
-    } catch { }
+    } catch (err) {
+      console.error('[restart] failed; reloading:', err);
+      location.reload();
+    }
     try {
       topBar.remove();
-    } catch { }
+    } catch (err) {
+      console.error('[restart] failed; reloading:', err);
+      location.reload();
+    }
 
     enemies.splice(0).forEach((e) => {
       try {
         e.el.remove();
-      } catch { }
+      } catch (err) {
+        console.error('[restart] failed; reloading:', err);
+        location.reload();
+      }
     });
     playerBullets.splice(0).forEach((b) => {
       try {
         b.el.remove();
-      } catch { }
+      } catch (err) {
+        console.error('[restart] failed; reloading:', err);
+        location.reload();
+      }
     });
     enemyBullets.splice(0).forEach((b) => {
       try {
         b.el.remove();
-      } catch { }
+      } catch (err) {
+        console.error('[restart] failed; reloading:', err);
+        location.reload();
+      }
     });
   }
 

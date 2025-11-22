@@ -1,5 +1,7 @@
 const optionsMenu_KEY = 'optionsMenuLastFocus';
 
+import { getIndexSafe } from './utils.js';
+
 export function createOptionsMenu(onBack) {
   const menuBg = document.getElementById('menuBg');
   if (menuBg) menuBg.style.display = 'block';
@@ -134,7 +136,7 @@ export function createOptionsMenu(onBack) {
 
           // If saved FPS is invalid, reset to 60 or closest allowed
           if (!allowed.includes(savedFps)) {
-            savedFps = 60; 
+            savedFps = 60;
             if (!allowed.includes(savedFps)) {
               // pick the highest allowed FPS ≤ monitor refresh
               savedFps = allowed[allowed.length - 1];
@@ -175,7 +177,7 @@ export function createOptionsMenu(onBack) {
 
   const focusableOptions = sliders.map(s => root.querySelector(`#${s.rowId}`)).concat([fpsRow]);
   const allFocusables = focusableOptions.concat([btnBack]);
-  let keyboardIdx = parseInt(localStorage.getItem(optionsMenu_KEY)) ?? 0;
+  let keyboardIdx = getIndexSafe(optionsMenu_KEY, focusableOptions.length, 0);
 
   allFocusables.forEach((el, i) => {
     if (!el.hasAttribute('tabindex')) el.tabIndex = 0;

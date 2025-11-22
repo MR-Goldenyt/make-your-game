@@ -1,3 +1,5 @@
+import { getIndexSafe } from "./utils.js";
+
 const playerMenu_KEY = 'playerSelectLastFocus';
 const SELECTED_PLAYER_KEY = 'playerSelectedShip';
 
@@ -51,7 +53,7 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     const btnBack = root.querySelector('#btnBack');
     const info = root.querySelector('#playerInfo');
 
-    const shipButtons = [btnNova, btnBlaze, btnBlink]; 
+    const shipButtons = [btnNova, btnBlaze, btnBlink];
     const allButtons = [...shipButtons, btnBack];
 
     const descriptions = {
@@ -70,7 +72,14 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     }
 
     let selectedPlayer = localStorage.getItem(SELECTED_PLAYER_KEY) || shipButtons[0].dataset.player;
-    localStorage.setItem(SELECTED_PLAYER_KEY, selectedPlayer);
+    // Validate stored selection against available ship names
+    const allowedNames = shipButtons.map(b => b.dataset.player);
+    if (!allowedNames.includes(selectedPlayer)) {
+        selectedPlayer = shipButtons[0].dataset.player;
+        localStorage.setItem(SELECTED_PLAYER_KEY, selectedPlayer);
+    } else {
+        localStorage.setItem(SELECTED_PLAYER_KEY, selectedPlayer);
+    }
     updateAsterisk(selectedPlayer);
 
     function updateInfo(btn) {
@@ -113,7 +122,7 @@ export function createPlayerSelectMenu(onSelect, onBack) {
         onBack?.();
     });
 
-    let i = parseInt(localStorage.getItem(playerMenu_KEY)) || 0;
+    let i = getIndexSafe(playerMenu_KEY, shipButtons.length, 0);
 
     function focusBtn(idx) {
         idx = (idx + allButtons.length) % allButtons.length;
@@ -126,7 +135,7 @@ export function createPlayerSelectMenu(onSelect, onBack) {
 
         if (k === 'enter') {
             e.preventDefault();
-            document.activeElement.click(); 
+            document.activeElement.click();
         } else if (k === 'arrowdown' || (k === 'tab' && !e.shiftKey)) {
             e.preventDefault();
             i = focusBtn(i + 1);

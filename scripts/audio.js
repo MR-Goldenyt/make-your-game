@@ -1,3 +1,4 @@
+import { getIntInRange } from "./utils.js";
 const SOUND_PATHS = {
     enemyDeath: '/assets/entities/effects/explosion_sound.mp3',
     playerShoot: '/assets/entities/effects/laser_sound.mp3',
@@ -11,9 +12,9 @@ const SOUND_PATHS = {
     bgmMain: '/assets/entities/effects/background_music.mp3',
 };
 
-export let masterVolume = parseInt(localStorage.getItem('volumeGeneral') ?? 100) / 100;
-export let sfxVolume = parseInt(localStorage.getItem('volumeEffects') ?? 100) / 100;
-export let bgmVolume = parseInt(localStorage.getItem('volumeBGM') ?? 100) / 100;
+export let masterVolume = getIntInRange('volumeGeneral', 100, 0, 100) / 100;
+export let sfxVolume = getIntInRange('volumeEffects', 100, 0, 100) / 100;
+export let bgmVolume = getIntInRange('volumeBGM', 100, 0, 100) / 100;
 
 const playingSounds = [];
 
@@ -68,7 +69,7 @@ export function playSound(name, volume = 0.5, loop = false) {
 
     soundClone.play().catch(e => {
         const index = playingSounds.indexOf(soundClone);
-        if (index > -1 && !loop) { 
+        if (index > -1 && !loop) {
             playingSounds.splice(index, 1);
         }
     });
@@ -77,8 +78,8 @@ export function playSound(name, volume = 0.5, loop = false) {
 export function stopBGM() {
     if (bgmAudioInstance) {
         bgmAudioInstance.pause();
-        bgmAudioInstance.currentTime = 0; 
-        bgmAudioInstance = null; 
+        bgmAudioInstance.currentTime = 0;
+        bgmAudioInstance = null;
     }
 }
 
