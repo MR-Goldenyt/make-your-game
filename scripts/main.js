@@ -8,9 +8,10 @@ import { createMainMenu } from './mainMenu.js';
   let gameLoaded = false;
 
   function destroyGameIfAny() {
-    try { gameCtl?.teardown?.(); } catch (err) {
-      console.error('[restart] failed; reloading:', err);
-      location.reload();
+    try { 
+      gameCtl?.teardown?.(); 
+    } catch (err) {
+      console.warn('[restart] teardown error (continuing anyway):', err);
     }
     gameCtl = null;
     gameLoaded = false;

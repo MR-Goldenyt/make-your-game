@@ -1255,8 +1255,7 @@ export function createGame({
       try {
         target.removeEventListener(type, fn, opts);
       } catch (err) {
-        console.error('[restart] failed; reloading:', err);
-        location.reload();
+        console.warn('[teardown] Failed to remove listener:', err);
       }
     });
     listeners.length = 0;
@@ -1266,15 +1265,17 @@ export function createGame({
       clearTimeout(flashTimeout);
       flashTimeout = null;
     }
+    if (powerBoostTimeout) {
+      clearTimeout(powerBoostTimeout);
+      powerBoostTimeout = null;
+    }
 
-    clearWaveTimer();
     pauseMatchTimer();
 
     try {
       root.replaceChildren();
     } catch (err) {
-      console.error('[restart] failed; reloading:', err);
-      location.reload();
+      console.warn('[teardown] Failed to clear root:', err);
     }
     try {
       topBar.remove();
