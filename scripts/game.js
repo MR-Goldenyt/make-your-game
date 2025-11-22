@@ -811,6 +811,7 @@ export function createGame({
   const BASE_FRAME_MS = 1000 / 60;
   let lastFrameTime = performance.now();
   let accumulatedTime = 0;
+  let lastPausedState = false;
 
   function animate(now = performance.now()) {
     rafId = requestAnimationFrame(animate);
@@ -821,9 +822,16 @@ export function createGame({
     // Cap delta to prevent huge timestep jumps after stalls/tab switches
     delta = Math.min(delta, MAX_DELTA_MS);
 
+    const isPaused = overlayPaused || gamePaused;
+    
+    // Only update FPS text when pause state changes
+    if (isPaused !== lastPausedState) {
+      fpsEl.textContent = isPaused ? "FPS: PAUSED" : "FPS: --";
+      lastPausedState = isPaused;
+    }
+
     if (overlayPaused) {
       lastFrameTime = now;
-      fpsEl.textContent = "FPS: PAUSED";
       return;
     }
 
@@ -832,7 +840,6 @@ export function createGame({
         updateCountdown(now, delta);
       }
       lastFrameTime = now;
-      fpsEl.textContent = "FPS: PAUSED";
       return;
     }
 
