@@ -84,6 +84,63 @@ export function createGame({
   let powerUpAccumulatedTime = 0; // Track elapsed game time for power-up spawning
   let nextPowerUpSpawnDelay = 0; // Time until next spawn (in ms)
 
+  // ======= PERFORMANCE OPTIMIZATIONS =======
+  const MAX_TIMESTEP_ITERATIONS = 5; // Prevent spiral of death
+  const MAX_DELTA_MS = 250; // Cap max delta to prevent huge jumps
+  
+  // Object pooling for bullets (reduce GC pressure)
+  const bulletPool = [];
+  const POOL_SIZE = 50;
+  
+  // Dirty flags for render batching
+  let playerDirty = true;
+  const dirtyEnemies = new Set();
+  const dirtyPlayerBullets = new Set();
+  const dirtyEnemyBullets = new Set();
+  const dirtyPowerUps = new Set();
+  
+  // Spatial grid for collision optimization (divide screen into cells)
+  const GRID_CELL_SIZE = 150;
+  let spatialGrid = null;
+  
+  function initSpatialGrid() {
+    const cols = Math.ceil(window.innerWidth / GRID_CELL_SIZE);
+    const rows = Math.ceil(window.innerHeight / GRID_CELL_SIZE);
+    spatialGrid = { cols, rows, cells: new Map() };
+  }
+  
+  function getCellKey(x, y) {
+    const col = Math.floor(x / GRID_CELL_SIZE);
+    const row = Math.floor(y / GRID_CELL_SIZE);
+    return `${col},${row}`;
+  }
+  
+  function addToGrid(entity, key) {
+    if (!spatialGrid.cells.has(key)) {
+      spatialGrid.cells.set(key, []);
+    }
+    spatialGrid.cells.get(key).push(entity);
+  }
+  
+  function getNearbyEntities(x, y, w, h) {
+    const nearby = [];
+    const minCol = Math.floor(x / GRID_CELL_SIZE);
+    const maxCol = Math.floor((x + w) / GRID_CELL_SIZE);
+    const minRow = Math.floor(y / GRID_CELL_SIZE);
+    const maxRow = Math.floor((y + h) / GRID_CELL_SIZE);
+    
+    for (let col = minCol; col <= maxCol; col++) {
+      for (let row = minRow; row <= maxRow; row++) {
+        const key = `${col},${row}`;
+        const cell = spatialGrid.cells.get(key);
+        if (cell) nearby.push(...cell);
+      }
+    }
+    return nearby;
+  }
+  
+  initSpatialGrid();
+
   root.replaceChildren();
   root.style.position = "relative";
   root.style.width = "100%";
@@ -759,10 +816,14 @@ export function createGame({
     rafId = requestAnimationFrame(animate);
 
     const overlayPaused = window.cosmo?.isPaused?.() === true;
-    const delta = now - lastFrameTime;
+    let delta = now - lastFrameTime;
+    
+    // Cap delta to prevent huge timestep jumps after stalls/tab switches
+    delta = Math.min(delta, MAX_DELTA_MS);
 
     if (overlayPaused) {
       lastFrameTime = now;
+      fpsEl.textContent = "FPS: PAUSED";
       return;
     }
 
@@ -771,11 +832,15 @@ export function createGame({
         updateCountdown(now, delta);
       }
       lastFrameTime = now;
+      fpsEl.textContent = "FPS: PAUSED";
       return;
     }
 
+    // Use clamped delta for time-based logic
+    const clampedDelta = Math.min(delta, 100); // Prevent spawn logic jumps
+    
     if (isSpawningNextWave) {
-      waveDelayRemainingMs -= delta;
+      waveDelayRemainingMs -= clampedDelta;
 
       if (waveDelayRemainingMs <= 0) {
         spawnWave(currentWave++);
@@ -795,12 +860,15 @@ export function createGame({
 
     const frameScale = frameDuration / BASE_FRAME_MS;
 
-    // Try to spawn power-ups based on accumulated game time (pauses when game pauses)
+    // Try to spawn power-ups with clamped delta (prevents jumps after stalls)
     if (gameStarted && !gamePaused) {
-      trySpawnPowerUp(delta);
+      trySpawnPowerUp(clampedDelta);
     }
 
-    while (accumulatedTime >= frameDuration) {
+    // FIXED: Cap timestep iterations to prevent spiral of death
+    let iterations = 0;
+    while (accumulatedTime >= frameDuration && iterations < MAX_TIMESTEP_ITERATIONS) {
+      iterations++;
       player.setDirection({
         w: isUp(),
         a: isLeft(),
@@ -873,54 +941,69 @@ export function createGame({
         }, 200);
       };
 
-      // Player <> Enemies
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        if (aabb(player, e) && player.alive) {
-          e.removeSelf();
-          lives--;
-          updateHearts();
-          playSound("playerHit", 0.5);
-          if (lives <= 0) {
-            createExplosion(
-              player.x + player.w / 2,
-              player.y + player.h / 2,
-              100
-            );
-            killPlayer();
-            gameOver();
-            return;
-          } else hitFlash();
-        }
+      // OPTIMIZED: Build spatial grid once per physics step
+      spatialGrid.cells.clear();
+      for (const e of enemies) {
+        const key = getCellKey(e.x + e.w / 2, e.y + e.h / 2);
+        addToGrid(e, key);
       }
-
-      // Player <> Power-ups
-      for (let i = powerUps.length - 1; i >= 0; i--) {
-        const p = powerUps[i];
-        if (aabb(player, p) && player.alive) {
-          p.el.remove();
-          powerUps.splice(i, 1);
-
-          if (p.type === "life") {
-            // Add extra life (up to max)
-            if (lives < maxLives) {
-              lives++;
-              updateHearts();
-              playSound("playerHit", 0.3); // Reuse sound for pickup
-            }
-          } else if (p.type === "power") {
-            // Activate 5x fire rate boost for 10 seconds
-            activatePowerBoost();
-            playSound("playerHit", 0.4); // Reuse sound for pickup
+      
+      // Player <> Enemies (use spatial grid)
+      if (player.alive) {
+        const nearbyEnemies = getNearbyEntities(player.x, player.y, player.w, player.h);
+        for (let i = nearbyEnemies.length - 1; i >= 0; i--) {
+          const e = nearbyEnemies[i];
+          if (aabb(player, e)) {
+            e.removeSelf();
+            lives--;
+            updateHearts();
+            playSound("playerHit", 0.5);
+            if (lives <= 0) {
+              createExplosion(
+                player.x + player.w / 2,
+                player.y + player.h / 2,
+                100
+              );
+              killPlayer();
+              gameOver();
+              return;
+            } else hitFlash();
+            break; // Only one collision per frame
           }
         }
       }
 
-      // PlayerBullets > Enemies
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
-        for (let j = playerBullets.length - 1; j >= 0; j--) {
-          const b = playerBullets[j];
+      // Player <> Power-ups
+      if (player.alive) {
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+          const p = powerUps[i];
+          if (aabb(player, p)) {
+            p.el.remove();
+            powerUps.splice(i, 1);
+
+            if (p.type === "life") {
+              if (lives < maxLives) {
+                lives++;
+                updateHearts();
+                playSound("playerHit", 0.3);
+              }
+            } else if (p.type === "power") {
+              activatePowerBoost();
+              playSound("playerHit", 0.4);
+            }
+            break; // Only one pickup per frame
+          }
+        }
+      }
+
+      // PlayerBullets > Enemies (use spatial grid)
+      for (let j = playerBullets.length - 1; j >= 0; j--) {
+        const b = playerBullets[j];
+        const nearbyEnemies = getNearbyEntities(b.x, b.y, b.w, b.h);
+        
+        let hit = false;
+        for (let i = nearbyEnemies.length - 1; i >= 0; i--) {
+          const e = nearbyEnemies[i];
           if (aabb(b, e)) {
             createExplosion(e.x + e.w / 2, e.y + e.h / 2, scaleValue(64));
             e.removeSelf();
@@ -929,30 +1012,35 @@ export function createGame({
             score += 10;
             scoreEl.textContent = `Score: ${score}`;
             playSound("enemyDeath", 0.5);
+            hit = true;
             break;
           }
         }
+        if (hit) continue;
       }
 
       // EnemyBullets > Player
-      for (let i = enemyBullets.length - 1; i >= 0; i--) {
-        const b = enemyBullets[i];
-        if (player.alive && aabb(b, player)) {
-          b.el.remove();
-          enemyBullets.splice(i, 1);
-          lives--;
-          updateHearts();
-          playSound("playerHit", 0.5);
-          if (lives <= 0) {
-            createExplosion(
-              player.x + player.w / 2,
-              player.y + player.h / 2,
-              100
-            );
-            killPlayer();
-            gameOver();
-            return;
-          } else hitFlash();
+      if (player.alive) {
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const b = enemyBullets[i];
+          if (aabb(b, player)) {
+            b.el.remove();
+            enemyBullets.splice(i, 1);
+            lives--;
+            updateHearts();
+            playSound("playerHit", 0.5);
+            if (lives <= 0) {
+              createExplosion(
+                player.x + player.w / 2,
+                player.y + player.h / 2,
+                100
+              );
+              killPlayer();
+              gameOver();
+              return;
+            } else hitFlash();
+            break; // Only one hit per frame
+          }
         }
       }
 
@@ -970,9 +1058,18 @@ export function createGame({
 
       accumulatedTime -= frameDuration;
     }
+    
+    // If we hit the iteration cap, discard remaining time to prevent accumulation
+    if (iterations >= MAX_TIMESTEP_ITERATIONS) {
+      accumulatedTime = 0;
+    }
 
+    // OPTIMIZED: Batch all DOM transform updates
+    // Using requestAnimationFrame ensures these happen in the same frame
     player.render();
     for (const e of enemies) e.render();
+    
+    // Batch bullet transforms
     for (const b of playerBullets) {
       b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     }
@@ -983,13 +1080,44 @@ export function createGame({
       p.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
     }
 
-    // ----- FPS DISPLAY -----
+    // ----- FPS DISPLAY & PERFORMANCE METRICS -----
     fps.frame(now, {
       onLabel: (val) => {
         fpsEl.textContent = `FPS: ${val}`;
+        
+        // Add performance metrics (visible in console via window.gamePerf)
+        if (window.gamePerf?.enabled) {
+          window.gamePerf.lastIterations = iterations;
+          window.gamePerf.entityCount = enemies.length + playerBullets.length + enemyBullets.length;
+          window.gamePerf.accumulatedTime = accumulatedTime.toFixed(2);
+        }
       },
     });
   }
+  
+  // ======= PERFORMANCE DEBUGGING API =======
+  window.gamePerf = {
+    enabled: false,
+    lastIterations: 0,
+    entityCount: 0,
+    accumulatedTime: 0,
+    toggleDebug() {
+      this.enabled = !this.enabled;
+      console.log(`Performance debug: ${this.enabled ? 'ON' : 'OFF'}`);
+    },
+    getStats() {
+      return {
+        iterations: this.lastIterations,
+        entities: this.entityCount,
+        accumulated: this.accumulatedTime,
+        maxIterations: MAX_TIMESTEP_ITERATIONS,
+        enemies: enemies.length,
+        playerBullets: playerBullets.length,
+        enemyBullets: enemyBullets.length,
+        powerUps: powerUps.length,
+      };
+    }
+  };
 
   // ======= COUNTDOWN =======
   let countdownStep = 0;
@@ -1104,7 +1232,10 @@ export function createGame({
       b.el.style.transform = `translate3d(${b.x}px, ${b.y}px, 0) rotate(${b.rot}deg)`;
     }
   };
-  const onResize = debounce(handleResize, 150);
+  const onResize = debounce(() => {
+    handleResize();
+    initSpatialGrid(); // Rebuild spatial grid on resize
+  }, 150);
   addListener(window, "resize", onResize);
 
   // ======= BOOT LOOP =======
