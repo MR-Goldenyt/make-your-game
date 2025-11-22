@@ -3,6 +3,7 @@ import { createMainMenu } from './mainMenu.js';
 (function initCosmoPause() {
   const po = () => document.getElementById('pauseOverlay');
   let paused = false;
+  let lastFocusedBeforeOverlay = null;
   let gameCtl = null;
   let gameLoaded = false;
 
@@ -25,14 +26,77 @@ import { createMainMenu } from './mainMenu.js';
   function renderOverlay() {
     const el = po();
     if (!el) return;
-    if (paused) el.setAttribute('data-show', 'true');
-    else el.removeAttribute('data-show');
+    if (paused) {
+      el.setAttribute('data-show', 'true');
+      // Make overlay visible to assistive tech when shown
+      el.setAttribute('aria-hidden', 'false');
+      // mark as a dialog for assistive tech and trap focus visually
+      if (!el.hasAttribute('role')) el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      // Attempt to set inert on the main game area so background isn't focusable
+      const ga = document.getElementById('gameArea');
+      try { if (ga && 'inert' in ga) ga.inert = true; } catch (e) { }
+      // Focus the primary button if available
+      const resume = document.getElementById('resumeBtn');
+      if (resume) resume.focus();
+    } else {
+      // If the overlay (or a descendant) currently has focus, move focus away
+      try {
+        const active = document.activeElement;
+        if (el.contains(active)) {
+          // Blur the active element first to remove focus within the overlay
+          try { active.blur(); } catch (e) { }
+          // Try to restore the previously focused element (if valid and outside overlay)
+          if (lastFocusedBeforeOverlay && !el.contains(lastFocusedBeforeOverlay) && typeof lastFocusedBeforeOverlay.focus === 'function') {
+            try { lastFocusedBeforeOverlay.focus(); } catch (e) { document.body.focus(); }
+          } else {
+            // Fallback: focus the game area or body so no descendant remains focused when we hide
+            const ga = document.getElementById('gameArea');
+            try {
+              if (ga && typeof ga.focus === 'function') ga.focus();
+              else document.body.focus();
+            } catch (e) { try { document.body.focus(); } catch (e) { } }
+          }
+        }
+      } catch (e) { }
+
+      el.removeAttribute('data-show');
+      // Hide overlay from assistive tech when not shown — remove attribute instead of setting to true
+      el.removeAttribute('aria-hidden');
+      // remove dialog semantics
+      if (el.getAttribute('role') === 'dialog') el.removeAttribute('role');
+      el.removeAttribute('aria-modal');
+      // remove inert from main game area
+      const ga = document.getElementById('gameArea');
+      try { if (ga && 'inert' in ga) ga.inert = false; } catch (e) { }
+    }
   }
 
   const api = {
     isPaused: () => paused,
     setPaused: (next) => {
       if (paused === next) return;
+      // Save focused element before showing overlay so we can restore it later
+      if (next) {
+        try { lastFocusedBeforeOverlay = document.activeElement; } catch (e) { lastFocusedBeforeOverlay = null; }
+      } else {
+        // Before hiding, if overlay contains focus we'll attempt to restore focus
+        const el = po();
+        try {
+          const active = document.activeElement;
+          if (el && el.contains(active)) {
+            // attempt to focus previous target now (renderOverlay will also try)
+            if (lastFocusedBeforeOverlay && typeof lastFocusedBeforeOverlay.focus === 'function') {
+              try { lastFocusedBeforeOverlay.focus(); } catch (e) { document.body.focus(); }
+            } else {
+              const ga = document.getElementById('gameArea');
+              if (ga && typeof ga.focus === 'function') ga.focus();
+              else document.body.focus();
+            }
+          }
+        } catch (e) { }
+      }
+
       paused = !!next;
       renderOverlay();
       window.dispatchEvent(new CustomEvent('game:pause', { detail: { paused } }));
@@ -117,7 +181,8 @@ import { createMainMenu } from './mainMenu.js';
     function tryFocusPause() {
       if (pauseOverlay && pauseOverlay.getAttribute('data-show') === 'true') {
         setTimeout(() => {
-          pauseOverlay.tabIndex = 0;
+          // make overlay programmatically focusable but keep it out of tab order
+          pauseOverlay.tabIndex = -1;
           pauseOverlay.focus();
           focusPauseBtn(0);
         }, 0);

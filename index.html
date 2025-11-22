@@ -1,27 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CosmoBlast</title>
-    <link href="./style.css" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="menuBg" aria-hidden="true"></div>
 
-    <div id="gameArea"></div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CosmoBlast</title>
+  <link href="./style.css" rel="stylesheet" />
+</head>
 
-    <div id="pauseOverlay" aria-hidden="true">
-      <div class="pause-card">
-        <h2>Paused</h2>
-        <div class="buttons">
-          <button id="resumeBtn" type="button">Continue</button>
-          <button id="restartBtn" type="button">Restart</button>
-          <button id="menuBtn" type="button">Main Menu</button>
-        </div>
+<body>
+  <div id="menuBg" aria-hidden="true"></div>
+
+  <div id="gameArea" tabindex="-1"></div>
+
+  <div id="pauseOverlay" tabindex="-1">
+    <div class="pause-card">
+      <h2>Paused</h2>
+      <div class="buttons">
+        <button id="resumeBtn" type="button">Continue</button>
+        <button id="restartBtn" type="button">Restart</button>
+        <button id="menuBtn" type="button">Main Menu</button>
       </div>
     </div>
+  </div>
 
-    <script type="module" src="./scripts/main.js"></script>
-  </body>
+  <script type="module" src="./scripts/main.js"></script>
+</body>
+
 </html>
