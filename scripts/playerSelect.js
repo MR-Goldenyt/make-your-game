@@ -55,9 +55,9 @@ export function createPlayerSelectMenu(onSelect, onBack) {
     const allButtons = [...shipButtons, btnBack];
 
     const descriptions = {
-        Nova: 'Fast but lightly armored — perfect for skilled pilots.',
-        Blaze: 'Balanced ship for all-around performance.',
-        Blink: 'Heavy cannon and thick armor, slower movement.'
+        Nova: 'The default model.',
+        Blaze: 'A fiery recolor that looks cool!',
+        Blink: 'A thunderous style of our model.'
     };
 
     // --- Selection & asterisk ---

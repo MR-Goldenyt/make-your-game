@@ -79,7 +79,6 @@ body {
     300px 50px,
     150px 200px;
   animation: twinkle 3s ease-in-out infinite;
-  will-change: opacity;
 }
 
 #gameArea::after {
@@ -110,7 +109,6 @@ body {
     320px 180px,
     440px 380px;
   animation: twinkleSlow 5s ease-in-out infinite;
-  will-change: opacity;
 }
 
 #menuBg {
@@ -154,7 +152,6 @@ body {
     300px 50px,
     150px 200px;
   animation: twinkle 3s ease-in-out infinite;
-  will-change: opacity;
 }
 
 #menuBg::after {
@@ -185,7 +182,6 @@ body {
     120px 330px,
     270px 10px;
   animation: twinkleSlow 5s ease-in-out infinite;
-  will-change: opacity;
 }
 
 .entity,
@@ -193,7 +189,6 @@ body {
 .enemy,
 .bullet {
   position: absolute;
-  will-change: transform;
   transform-origin: center;
 }
 
