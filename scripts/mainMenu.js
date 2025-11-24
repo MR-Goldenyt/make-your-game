@@ -1,5 +1,6 @@
 import { getIndexSafe } from './utils.js';
 
+// Create and initialize the main menu with retro CRT styling
 export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect = null) {
   const MENU_KEY = 'mainMenuLastFocus';
   const prev = document.getElementById('mainMenu');
@@ -44,6 +45,7 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
 
   const hintSpan = btnStart.querySelector('.hint');
 
+  // Button labels and descriptions
   const labels = {
     btnStart: 'Start Game',
     btnPlayer: 'Player Select',
@@ -101,7 +103,7 @@ export function createMainMenu(onStart, onOpenOptions = null, onOpenPlayerSelect
     if (typeof onOpenOptions === 'function') onOpenOptions();
   });
 
-  // Keyboard navigation
+  // Keyboard navigation with saved focus position
   let i = getIndexSafe(MENU_KEY, focusables.length, 0);
   hoveredButton = null;
 

@@ -1,7 +1,9 @@
+// LocalStorage key for options menu focus state
 const optionsMenu_KEY = 'optionsMenuLastFocus';
 
 import { getIndexSafe } from './utils.js';
 
+// Create the options/settings menu with volume and FPS controls
 export function createOptionsMenu(onBack) {
   const menuBg = document.getElementById('menuBg');
   if (menuBg) menuBg.style.display = 'block';
@@ -62,7 +64,7 @@ export function createOptionsMenu(onBack) {
   document.body.appendChild(wrapper);
   const info = root.querySelector('#optionsInfo');
 
-  // --- SLIDERS ---
+  // Volume slider configurations
   const sliders = [
     { id: 'generalVolume', key: 'volumeGeneral', rowId: 'rowGeneral', label: 'Master Volume', description: 'Controls the overall game volume for music, sound effects, and UI audio.' },
     { id: 'effectsVolume', key: 'volumeEffects', rowId: 'rowEffects', label: 'Effects Volume', description: 'Adjust the volume of sound effects like explosions, lasers, and UI clicks.' },
@@ -87,7 +89,7 @@ export function createOptionsMenu(onBack) {
     row.tabIndex = 0;
   });
 
-  // --- FPS CAP ---
+  // FPS cap configuration with monitor refresh rate detection
   const fpsValues = [60, 75, 120, 144, 165, 240, 300, 360];
   let monitorRefreshRate = 60; // fallback
   let frames = 0;

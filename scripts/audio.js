@@ -1,4 +1,6 @@
 import { getIntInRange } from "./utils.js";
+
+// Sound effect and music file paths
 const SOUND_PATHS = {
     enemyDeath: '/assets/entities/effects/explosion_sound.mp3',
     playerShoot: '/assets/entities/effects/laser_sound.mp3',
@@ -12,60 +14,69 @@ const SOUND_PATHS = {
     bgmMain: '/assets/entities/effects/background_music.mp3',
 };
 
+// Volume settings retrieved from localStorage (0.0 to 1.0)
 export let masterVolume = getIntInRange('volumeGeneral', 100, 0, 100) / 100;
 export let sfxVolume = getIntInRange('volumeEffects', 100, 0, 100) / 100;
 export let bgmVolume = getIntInRange('volumeBGM', 100, 0, 100) / 100;
 
+// Track currently playing sound effects for pause/resume functionality
 const playingSounds = [];
 
+// Cache for preloaded audio elements
 const loadedSounds = {};
 
+// Reference to the background music instance
 let bgmAudioInstance = null;
 
-
+// Preload all sound effects and music for instant playback
 export function loadAllSounds() {
     for (const name in SOUND_PATHS) {
         if (SOUND_PATHS.hasOwnProperty(name)) {
             const audio = new Audio(SOUND_PATHS[name]);
-            audio.load(); // Request the browser to load the file
+            audio.load(); 
             loadedSounds[name] = audio;
         }
     }
 }
 
+// Play a sound effect or music with volume control and optional looping
 export function playSound(name, volume = 0.5, loop = false) {
-    const audio = loadedSounds[name];
+  const audio = loadedSounds[name];
 
-    if (!audio) {
-        console.warn(`Sound '${name}' not found or not loaded.`);
-        return;
-    }
+  if (!audio) {
+    console.warn(`Sound '${name}' not found or not loaded.`);
+    return;
+  }
 
-    if (name === 'bgmMain' && bgmAudioInstance && !bgmAudioInstance.paused) {
-        return;
-    }
+  // Prevent multiple instances of background music
+  if (name === 'bgmMain' && bgmAudioInstance && !bgmAudioInstance.paused) {
+    return;
+  }
 
-    const soundClone = audio.cloneNode();
+  // Clone the audio element to allow overlapping sound effects
+  const soundClone = audio.cloneNode();
 
-    soundClone.loop = loop;
+  soundClone.loop = loop;
 
-    const finalVolume = volume * masterVolume * (name === 'bgmMain' ? bgmVolume : sfxVolume);
-    soundClone.volume = finalVolume;
+  // Calculate final volume based on master volume and category-specific volume
+  const finalVolume = volume * masterVolume * (name === 'bgmMain' ? bgmVolume : sfxVolume);
+  soundClone.volume = finalVolume;
+  
+  if (loop && name === 'bgmMain') {
+    bgmAudioInstance = soundClone;
+  }
+  soundClone.volume = finalVolume;
 
-    if (loop && name === 'bgmMain') {
-        bgmAudioInstance = soundClone;
-    }
-    soundClone.volume = finalVolume;
-
-    if (!loop) {
-        soundClone.onended = () => {
-            const index = playingSounds.indexOf(soundClone);
-            if (index > -1) {
-                playingSounds.splice(index, 1);
-            }
-        };
-        playingSounds.push(soundClone);
-    }
+  // Track non-looping sounds for cleanup
+  if (!loop) {
+    soundClone.onended = () => {
+      const index = playingSounds.indexOf(soundClone);
+      if (index > -1) {
+        playingSounds.splice(index, 1);
+      }
+    };
+    playingSounds.push(soundClone);
+  }
 
     soundClone.play().catch(e => {
         const index = playingSounds.indexOf(soundClone);
@@ -75,6 +86,7 @@ export function playSound(name, volume = 0.5, loop = false) {
     });
 }
 
+// Stop and reset background music
 export function stopBGM() {
     if (bgmAudioInstance) {
         bgmAudioInstance.pause();
@@ -83,6 +95,7 @@ export function stopBGM() {
     }
 }
 
+// Pause all currently playing sounds and background music
 export function pauseAllSounds() {
     playingSounds.forEach(audio => {
         if (!audio.paused) {
@@ -94,6 +107,7 @@ export function pauseAllSounds() {
     }
 }
 
+// Resume all paused sounds and background music
 export function resumeAllSounds() {
     if (bgmAudioInstance && bgmAudioInstance.paused) {
         bgmAudioInstance.play().catch(e => { });
@@ -104,6 +118,7 @@ export function resumeAllSounds() {
     });
 }
 
+// Listen for volume changes from settings menu and apply them
 window.addEventListener('settings:volumeGeneral', e => {
     masterVolume = e.detail.value / 100;
     if (bgmAudioInstance) bgmAudioInstance.volume = bgmVolume * masterVolume;
@@ -120,4 +135,5 @@ window.addEventListener('settings:volumeBGM', e => {
     if (bgmAudioInstance) bgmAudioInstance.volume = bgmVolume * masterVolume;
 });
 
+// Initialize audio system by preloading all sounds
 loadAllSounds();

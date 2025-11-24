@@ -1,3 +1,4 @@
+// Player ship models with their visual assets and projectile types
 export const playerModels = [
     {
         name: "Nova",
@@ -19,6 +20,7 @@ export const playerModels = [
     }
 ];
 
+// Enemy type definitions with their properties and behaviors
 export const enemyTypes = [
     {
         name: 'basic',
@@ -42,7 +44,7 @@ export const enemyTypes = [
         width: 40,
         height: 40,
         speed: 2,
-        behavior: 'zigzag', // moves in a sine-wave pattern
+        behavior: 'zigzag', // Moves in a sine-wave pattern
     },
     {
         name: 'shooter',
@@ -60,12 +62,14 @@ export const enemyTypes = [
         width: 40,
         height: 40,
         speed: 3,
-        behavior: 'chase', 
+        behavior: 'chase', // Follows the player
     },
 ];
 
+// Explosion effect image
 export const explosionImg = '/assets/entities/effects/explosion.gif'
 
+// Wave configurations defining enemy composition and difficulty progression
 export const waves = [
     { enemyCount: 10, types: ['basic', 'fast'], speedMultiplier: 1.1 },
     { enemyCount: 12, types: ['basic', 'fast', 'zigzag'], speedMultiplier: 1.2 },

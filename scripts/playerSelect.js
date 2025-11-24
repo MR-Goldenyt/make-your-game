@@ -1,8 +1,10 @@
 import { getIndexSafe } from "./utils.js";
 
+// LocalStorage keys for player selection state
 const playerMenu_KEY = 'playerSelectLastFocus';
 const SELECTED_PLAYER_KEY = 'playerSelectedShip';
 
+// Create the player/ship selection menu
 export function createPlayerSelectMenu(onSelect, onBack) {
     const menuBg = document.getElementById('menuBg');
     if (menuBg) menuBg.style.display = 'block';
@@ -62,7 +64,7 @@ export function createPlayerSelectMenu(onSelect, onBack) {
         Blink: 'A thunderous style of our model.'
     };
 
-    // --- Selection & asterisk ---
+    // Mark the currently selected ship with an asterisk
     function updateAsterisk(selected) {
         shipButtons.forEach(btn => {
             const name = btn.dataset.player;

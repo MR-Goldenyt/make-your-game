@@ -16,6 +16,7 @@ import {
   stopBGM,
 } from "./audio.js";
 
+// Debounce utility for resize handling
 function debounce(fn, wait = 150) {
   let t = null;
   return (...args) => {
@@ -24,6 +25,7 @@ function debounce(fn, wait = 150) {
   };
 }
 
+// Main game creation function - initializes and manages the game loop
 export function createGame({
   root = document.getElementById("gameArea"),
 } = {}) {
@@ -31,6 +33,7 @@ export function createGame({
   let timers = [];
   const listeners = [];
 
+  // Helper functions to track event listeners and timers for proper cleanup
   const addListener = (target, type, fn, opts) => {
     target.addEventListener(type, fn, opts);
     listeners.push({ target, type, fn, opts });
@@ -48,9 +51,11 @@ export function createGame({
 
   setupInput();
 
+  // Track window size for responsive scaling
   let lastWidth = window.innerWidth;
   let lastHeight = window.innerHeight;
 
+  // Game state variables
   let gamePaused = true;
   let gameStarted = false;
   let currentWave = 0;
@@ -63,17 +68,19 @@ export function createGame({
 
   let flashTimeout = null;
 
+  // Wave management
   let allWavesSpawned = false;
   let isSpawningNextWave = false;
   const WAVE_DELAY_MS = 2000;
   let waveDelayRemainingMs = 0;
 
+  // Entity arrays
   const enemies = [];
   const playerBullets = [];
   const enemyBullets = [];
   const powerUps = [];
 
-  // Power-up system
+  // Power-up system configuration
   let powerBoostActive = false;
   let powerBoostTimeout = null;
   const NORMAL_SHOOT_COOLDOWN = 200;
@@ -85,36 +92,39 @@ export function createGame({
   let nextPowerUpSpawnDelay = 0; // Time until next spawn (in ms)
 
   // ======= PERFORMANCE OPTIMIZATIONS =======
-  const MAX_TIMESTEP_ITERATIONS = 5; // Prevent spiral of death
-  const MAX_DELTA_MS = 250; // Cap max delta to prevent huge jumps
+  const MAX_TIMESTEP_ITERATIONS = 5; // Prevent spiral of death (frame rate instability)
+  const MAX_DELTA_MS = 250; // Cap max delta to prevent huge jumps after tab switches
   
   // Object pooling for bullets (reduce GC pressure)
   const bulletPool = [];
   const POOL_SIZE = 50;
   
-  // Dirty flags for render batching
+  // Dirty flags for render batching (optimization for future use)
   let playerDirty = true;
   const dirtyEnemies = new Set();
   const dirtyPlayerBullets = new Set();
   const dirtyEnemyBullets = new Set();
   const dirtyPowerUps = new Set();
   
-  // Spatial grid for collision optimization (divide screen into cells)
+  // Spatial grid for collision optimization (divide screen into cells for broad-phase collision)
   const GRID_CELL_SIZE = 150;
   let spatialGrid = null;
   
+  // Initialize spatial grid for optimized collision detection
   function initSpatialGrid() {
     const cols = Math.ceil(window.innerWidth / GRID_CELL_SIZE);
     const rows = Math.ceil(window.innerHeight / GRID_CELL_SIZE);
     spatialGrid = { cols, rows, cells: new Map() };
   }
   
+  // Calculate which grid cell contains a given position
   function getCellKey(x, y) {
     const col = Math.floor(x / GRID_CELL_SIZE);
     const row = Math.floor(y / GRID_CELL_SIZE);
     return `${col},${row}`;
   }
   
+  // Add an entity to the spatial grid
   function addToGrid(entity, key) {
     if (!spatialGrid.cells.has(key)) {
       spatialGrid.cells.set(key, []);
@@ -122,6 +132,7 @@ export function createGame({
     spatialGrid.cells.get(key).push(entity);
   }
   
+  // Get all entities in grid cells that overlap with the given bounding box
   function getNearbyEntities(x, y, w, h) {
     const nearby = [];
     const minCol = Math.floor(x / GRID_CELL_SIZE);
@@ -141,6 +152,7 @@ export function createGame({
   
   initSpatialGrid();
 
+  // Set up game area container
   root.replaceChildren();
   root.style.position = "relative";
   root.style.width = "100%";
@@ -148,7 +160,7 @@ export function createGame({
   root.style.overflow = "hidden";
   root.style.zIndex = "1"; // z-game layer
 
-  // ======= TOP BAR =======
+  // ======= TOP BAR (HUD) =======
   const topBar = document.createElement("div");
   topBar.style.position = "fixed";
   topBar.style.top = "0";
@@ -169,7 +181,7 @@ export function createGame({
   scoreEl.textContent = `Score: ${score}`;
   topBar.appendChild(scoreEl);
 
-  // ======= HEART LIVES =======
+  // ======= HEART LIVES DISPLAY =======
   const livesContainer = document.createElement("div");
   livesContainer.style.display = "flex";
   livesContainer.style.gap = "5px";
@@ -190,6 +202,7 @@ export function createGame({
     heartImages.push(heart);
   }
 
+  // Update heart display to reflect current lives
   function updateHearts() {
     for (let i = 0; i < heartImages.length; i++) {
       heartImages[i].src =
@@ -220,6 +233,7 @@ export function createGame({
     snapTolerance: 1,
   });
 
+  // Responsive resize handlers for UI elements
   function resizeTopBar() {
     const height = window.innerHeight * 0.06 * gameScale;
     topBar.style.height = `${height}px`;
@@ -241,7 +255,7 @@ export function createGame({
   resizeTopBar();
   resizeGameArea();
 
-  // ======= COUNTDOWN =======
+  // ======= COUNTDOWN OVERLAY (3-2-1-GO) =======
   const countdownEl = document.createElement("div");
   countdownEl.style.position = "absolute";
   countdownEl.style.top = "50%";
@@ -258,7 +272,9 @@ export function createGame({
     countdownEl.style.fontSize = `${window.innerHeight * 0.1}px`;
   }
 
-  // ======= EXPLOSION =======
+  // ======= VISUAL EFFECTS =======
+  
+  // Create explosion animation at specified position
   function createExplosion(x, y, size = 64) {
     const explosion = document.createElement("img");
     explosion.src = explosionImg;
@@ -273,7 +289,8 @@ export function createGame({
     setT(() => explosion.remove(), 700);
   }
 
-  // ======= GAME OVER / DEATH HELPERS =======
+  // ======= GAME OVER AND PLAYER DEATH =======
+  
   function pauseMatchTimer() {
     if (timerInterval) {
       clearInterval(timerInterval);
@@ -291,6 +308,7 @@ export function createGame({
     player.alive = false;
   }
 
+  // End the game and show the results screen
   function gameOver(win = false) {
     gamePaused = true;
     pauseMatchTimer();
@@ -317,6 +335,8 @@ export function createGame({
     }
   }
 
+  // ======= PLAYER CLASS =======
+  
   class Player {
     constructor(imagePowered, imageNoPower, imageProjectile) {
       this.w = scaleValue(50);
@@ -359,11 +379,12 @@ export function createGame({
 
       this.alive = true;
 
-      // hide until countdown finishes
+      // Hide until countdown finishes
       this.el.style.display = "none";
       this.noPowerEl.style.display = "none";
     }
 
+    // Set player movement direction based on input keys
     setDirection(k) {
       if (this.isDashing || !this.alive) return;
 
@@ -382,6 +403,7 @@ export function createGame({
       if (dx || dy) this.rot = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
     }
 
+    // Perform dash ability with cooldown
     dash() {
       if (this.dashCooldown || this.isDashing || !this.alive) return;
       this.isDashing = true;
@@ -404,6 +426,7 @@ export function createGame({
       }, this.dashCooldownTime);
     }
 
+    // Fire a projectile with cooldown (affected by power-ups)
     shoot() {
       if (this.shootCooldown || !this.alive) return;
       this.shootCooldown = true;
@@ -424,6 +447,7 @@ export function createGame({
       playSound("playerShoot", 0.2);
     }
 
+    // Update player position based on velocity
     update(scale = 1) {
       if (!this.alive) return;
       this.x += this.vx * scale;
@@ -437,6 +461,7 @@ export function createGame({
       this.noPowerEl.style.transform = `translate3d(${this.x}px, ${this.y}px, 0) rotate(${this.rot}deg)`;
     }
 
+    // Wrap player position around screen edges
     wrap() {
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -447,6 +472,7 @@ export function createGame({
     }
   }
 
+  // Create player instance with selected ship model
   const allowed = playerModels.map(m => m.name);
   const selectedName = getStringEnum('playerSelectedShip', allowed, 'Nova');
   const model = playerModels.find((m) => m.name === selectedName);
@@ -457,10 +483,14 @@ export function createGame({
     model.projectile
   );
 
+  // ======= ENEMY CREATION =======
+  
+  // Create an enemy of the given type at a random screen edge
   function createEnemy(type) {
     const w = scaleValue(type.width);
     const h = scaleValue(type.height);
 
+    // Spawn enemy at random edge of screen
     let x, y;
     const side = Math.floor(Math.random() * 4);
     switch (side) {
@@ -506,7 +536,9 @@ export function createGame({
       zigzagCounter: 0,
       lastShot: 0,
       wrapCounter: 0,
+      // Update enemy position and behavior
       update(nowMs, scale = 1) {
+        // Apply behavior-specific movement
         switch (this.type.behavior) {
           case "straight":
             if (!this.vx && !this.vy) {
@@ -533,6 +565,7 @@ export function createGame({
         this.x += this.vx * scale;
         this.y += this.vy * scale;
 
+        // Handle shooting ability for shooter-type enemies
         if (this.type.ability === "shoot") {
           if (nowMs - this.lastShot > this.type.shootCooldown) {
             const centerX = this.x + this.w / 2;
@@ -592,6 +625,9 @@ export function createGame({
     return enemy;
   }
 
+  // ======= BULLET CREATION =======
+  
+  // Create a player bullet at the specified position and angle
   function createPlayerBullet(
     originX,
     originY,
@@ -629,9 +665,11 @@ export function createGame({
     return b;
   }
 
+  // Rate limit enemy shooting sounds to avoid audio spam
   let lastEnemyShootSoundTime = 0;
   const ENEMY_SHOOT_SOUND_RATE_LIMIT = 50;
 
+  // Create an enemy bullet aimed at the specified angle
   function createEnemyBullet(originX, originY, angleRad) {
     const bw = scaleValue(12),
       bh = scaleValue(12);
@@ -672,7 +710,9 @@ export function createGame({
     return b;
   }
 
-  // ======= POWER-UPS =======
+  // ======= POWER-UP SYSTEM =======
+  
+  // Create a power-up collectible at the specified position
   function createPowerUp(type, x, y) {
     const size = scaleValue(40);
     const el = document.createElement("img");
@@ -704,6 +744,7 @@ export function createGame({
     return powerUp;
   }
 
+  // Randomly spawn power-ups at intervals during gameplay
   function trySpawnPowerUp(delta) {
     // Initialize next spawn delay on first call
     if (nextPowerUpSpawnDelay === 0) {
@@ -737,6 +778,7 @@ export function createGame({
       Math.random() * (POWERUP_SPAWN_MAX_INTERVAL - POWERUP_SPAWN_MIN_INTERVAL);
   }
 
+  // Activate power boost (increases fire rate)
   function activatePowerBoost() {
     powerBoostActive = true;
     if (powerBoostTimeout) clearTimeout(powerBoostTimeout);
@@ -747,7 +789,9 @@ export function createGame({
     }, POWER_BOOST_DURATION);
   }
 
-  // ======= WAVES  =======
+  // ======= WAVE MANAGEMENT =======
+  
+  // Spawn a wave of enemies based on wave configuration
   function spawnWave(waveIndex) {
     const wave = waves[waveIndex];
     for (let i = 0; i < wave.enemyCount; i++) {
@@ -760,6 +804,7 @@ export function createGame({
     }
   }
 
+  // Check if wave is cleared and trigger next wave spawn
   function checkAndSpawnNextWave() {
     if (enemies.length > 0) return;
     if (currentWave >= waves.length) return;
@@ -770,7 +815,8 @@ export function createGame({
     }
   }
 
-  // ======= MATCH TIMER =======
+  // ======= MATCH TIMER (ELAPSED TIME) =======
+  
   function startMatchTimer() {
     if (timerInterval) return;
     timerInterval = setI(() => {
@@ -786,7 +832,9 @@ export function createGame({
     startMatchTimer();
   }
 
-  // ======= PAUSE OVERLAY INTEGRATION =======
+  // ======= PAUSE/RESUME INTEGRATION =======
+  
+  // Handle pause events from the overlay menu
   addListener(window, "game:pause", (e) => {
     const paused = !!e.detail?.paused;
     if (paused) {
@@ -800,7 +848,9 @@ export function createGame({
     }
   });
 
-  // ======= MAIN LOOP =======
+  // ======= MAIN GAME LOOP =======
+  
+  // Get FPS cap from settings
   let fpsCap = getFpsCap();
   const allowedFps = [60, 75, 120, 144, 165, 240, 300, 360];
   if (!allowedFps.includes(fpsCap)) {
@@ -813,6 +863,7 @@ export function createGame({
   let accumulatedTime = 0;
   let lastPausedState = false;
 
+  // Main animation loop with fixed timestep and FPS limiting
   function animate(now = performance.now()) {
     rafId = requestAnimationFrame(animate);
 
@@ -861,6 +912,7 @@ export function createGame({
 
     const frameDuration = 1000 / fpsCap;
 
+    // Skip frame if not enough time has passed (FPS limiting)
     if (accumulatedTime < frameDuration) {
       return;
     }
@@ -872,10 +924,12 @@ export function createGame({
       trySpawnPowerUp(clampedDelta);
     }
 
-    // FIXED: Cap timestep iterations to prevent spiral of death
+    // Fixed timestep loop - process physics in consistent steps
+    // Cap iterations to prevent spiral of death on slow machines
     let iterations = 0;
     while (accumulatedTime >= frameDuration && iterations < MAX_TIMESTEP_ITERATIONS) {
       iterations++;
+      // Process player input
       player.setDirection({
         w: isUp(),
         a: isLeft(),
@@ -887,6 +941,7 @@ export function createGame({
 
       player.update(frameScale);
 
+      // Remove enemies that wrap too many times (stuck entities)
       const MAX_WRAPS = 5;
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
@@ -898,6 +953,7 @@ export function createGame({
         }
       }
 
+      // Update and cleanup player bullets
       for (let i = playerBullets.length - 1; i >= 0; i--) {
         const b = playerBullets[i];
         b.x += b.vx * frameScale;
@@ -913,6 +969,7 @@ export function createGame({
         }
       }
 
+      // Update and cleanup enemy bullets
       for (let i = enemyBullets.length - 1; i >= 0; i--) {
         const b = enemyBullets[i];
         b.x += b.vx * frameScale;
@@ -928,7 +985,7 @@ export function createGame({
         }
       }
 
-      // Update power-ups (lifetime and removal)
+      // Update power-ups and remove expired ones
       for (let i = powerUps.length - 1; i >= 0; i--) {
         const p = powerUps[i];
         p.lifetime += delta;
@@ -948,14 +1005,16 @@ export function createGame({
         }, 200);
       };
 
-      // OPTIMIZED: Build spatial grid once per physics step
+      // ======= COLLISION DETECTION =======
+      
+      // Build spatial grid once per physics step for optimized collision checks
       spatialGrid.cells.clear();
       for (const e of enemies) {
         const key = getCellKey(e.x + e.w / 2, e.y + e.h / 2);
         addToGrid(e, key);
       }
       
-      // Player <> Enemies (use spatial grid)
+      // Check collision between player and enemies (using spatial grid)
       if (player.alive) {
         const nearbyEnemies = getNearbyEntities(player.x, player.y, player.w, player.h);
         for (let i = nearbyEnemies.length - 1; i >= 0; i--) {
@@ -980,7 +1039,7 @@ export function createGame({
         }
       }
 
-      // Player <> Power-ups
+      // Check collision between player and power-ups
       if (player.alive) {
         for (let i = powerUps.length - 1; i >= 0; i--) {
           const p = powerUps[i];
@@ -1003,7 +1062,7 @@ export function createGame({
         }
       }
 
-      // PlayerBullets > Enemies (use spatial grid)
+      // Check collision between player bullets and enemies (using spatial grid)
       for (let j = playerBullets.length - 1; j >= 0; j--) {
         const b = playerBullets[j];
         const nearbyEnemies = getNearbyEntities(b.x, b.y, b.w, b.h);
@@ -1026,7 +1085,7 @@ export function createGame({
         if (hit) continue;
       }
 
-      // EnemyBullets > Player
+      // Check collision between enemy bullets and player
       if (player.alive) {
         for (let i = enemyBullets.length - 1; i >= 0; i--) {
           const b = enemyBullets[i];
@@ -1053,6 +1112,7 @@ export function createGame({
 
       checkAndSpawnNextWave();
 
+      // Check for victory condition (all waves completed)
       if (
         currentWave >= waves.length &&
         enemies.length === 0 &&
@@ -1071,7 +1131,9 @@ export function createGame({
       accumulatedTime = 0;
     }
 
-    // OPTIMIZED: Batch all DOM transform updates
+    // ======= RENDERING =======
+    
+    // Batch all DOM transform updates for optimal performance
     // Using requestAnimationFrame ensures these happen in the same frame
     player.render();
     for (const e of enemies) e.render();
@@ -1087,7 +1149,7 @@ export function createGame({
       p.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
     }
 
-    // ----- FPS DISPLAY & PERFORMANCE METRICS -----
+    // Update FPS counter and performance metrics
     fps.frame(now, {
       onLabel: (val) => {
         fpsEl.textContent = `FPS: ${val}`;
@@ -1102,7 +1164,7 @@ export function createGame({
     });
   }
   
-  // ======= PERFORMANCE DEBUGGING API =======
+  // ======= PERFORMANCE DEBUGGING API (accessible via console) =======
   window.gamePerf = {
     enabled: false,
     lastIterations: 0,
@@ -1126,7 +1188,7 @@ export function createGame({
     }
   };
 
-  // ======= COUNTDOWN =======
+  // ======= COUNTDOWN SYSTEM (3-2-1-GO) =======
   let countdownStep = 0;
   let countdownRemainingMs = 1000;
   let countdownLastTick = 0;
@@ -1147,6 +1209,7 @@ export function createGame({
     playSound("numberTick1", 0.3);
   }
 
+  // Update countdown display and progress through countdown stages
   function updateCountdown(now, delta) {
     if (countdownStep >= 4) return;
 
@@ -1173,8 +1236,8 @@ export function createGame({
       } else if (countdownStep === 4) {
 
         countdownEl.style.display = "none";
-        //zzz
-        // Reset player position and display
+        
+        // Reset player position and make visible
         player.x = window.innerWidth / 2 - player.w / 2;
         player.y = window.innerHeight - scaleValue(120);
         player.el.style.display = "block";
@@ -1193,7 +1256,9 @@ export function createGame({
   startCountdown();
   gameStarted = true;
 
-  // ======= RESIZE =======
+  // ======= WINDOW RESIZE HANDLING =======
+  
+  // Handle window resize and adjust entity positions proportionally
   const handleResize = () => {
     const newWidth = window.innerWidth;
     const newHeight = window.innerHeight;
@@ -1245,10 +1310,12 @@ export function createGame({
   }, 150);
   addListener(window, "resize", onResize);
 
-  // ======= BOOT LOOP =======
+  // ======= START THE GAME LOOP =======
   rafId = requestAnimationFrame(animate);
 
-  // ======= PUBLIC TEARDOWN =======
+  // ======= CLEANUP FUNCTION =======
+  
+  // Clean up all game resources when tearing down
   function teardown() {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = null;

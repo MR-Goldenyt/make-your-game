@@ -1,3 +1,4 @@
+// Create the end game screen showing victory or defeat
 export function createEndGameMenu({ score, win, timeInSeconds, onReturnToMenu }) {
   const prev = document.getElementById('endGameMenuWrapper');
   if (prev) prev.remove();

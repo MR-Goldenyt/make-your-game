@@ -1,5 +1,6 @@
 import { createMainMenu } from './mainMenu.js';
 
+// Initialize the pause system and game lifecycle management
 (function initCosmoPause() {
   const po = () => document.getElementById('pauseOverlay');
   let paused = false;
@@ -7,6 +8,7 @@ import { createMainMenu } from './mainMenu.js';
   let gameCtl = null;
   let gameLoaded = false;
 
+  // Safely destroy the current game instance
   function destroyGameIfAny() {
     try { 
       gameCtl?.teardown?.(); 
@@ -18,12 +20,13 @@ import { createMainMenu } from './mainMenu.js';
     document.getElementById('gameArea')?.replaceChildren();
   }
 
+  // Completely restart the game from scratch
   async function hardRestart() {
     destroyGameIfAny();
     await startGame();
   }
 
-
+  // Show or hide the pause overlay with proper focus management
   function renderOverlay() {
     const el = po();
     if (!el) return;
