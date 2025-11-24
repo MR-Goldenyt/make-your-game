@@ -153,9 +153,9 @@ This project demonstrates:
 ## 👥 Team
 
 Built with ❤️ by:
-- **Yousif Muhammad** ([@ymuhamma](https://github.com/ymuhamma))
-- **Ahmed Alsafseef** ([@aalsafse](https://github.com/aalsafse))
-- **Mahmood Mohsen** ([@mamohsen](https://github.com/mamohsen))
+- **Yousif Muhammad** [@ymuhamma]
+- **Ahmed Alsafseef** [@aalsafse]
+- **Mahmood Mohsen** [@mamohsen]
 
 ---
 
